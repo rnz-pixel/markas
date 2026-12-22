@@ -26,9 +26,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -237,7 +239,8 @@ fun AnimatedDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -325,36 +328,14 @@ fun GlassCard(
         boxModifier = boxModifier.clickable { onClick() }
     }
     Box(modifier = boxModifier) {
-        content()
-    }
-}
-
-/** The M logo chip: rounded square on the purple-pink gradient. */
-@Composable
-fun LogoChip(size: Dp = 64.dp) {
-    val shape = RoundedCornerShape(size / 3.2f)
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFF7C3AED),
-                        Color(0xFFDB2777),
-                        Color(0xFF1A0512)
-                    )
-                )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.22f), shape),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "M",
-            color = Color(0xFFFDF4FF),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Black
-        )
+        // Glass has no Material surface of its own, so declare the content
+        // color explicitly: text inside a card follows onSurface in both
+        // themes instead of defaulting to black on dark glass.
+        CompositionLocalProvider(
+            LocalContentColor provides MaterialTheme.colorScheme.onSurface
+        ) {
+            content()
+        }
     }
 }
 

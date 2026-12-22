@@ -60,6 +60,7 @@ fun AccountsScreen(
     onOpenBroadcast: () -> Unit,
     onOpenTeam: () -> Unit
 ) {
+    val dark = isDarkPalette()
     var showAddDialog by remember { mutableStateOf(false) }
     var editingSlot by remember { mutableStateOf<Slot?>(null) }
     var deletingSlot by remember { mutableStateOf<Slot?>(null) }
@@ -75,13 +76,13 @@ fun AccountsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                LogoChip(size = 68.dp)
+                // Wordmark only, no logo chip: the name carries the header.
                 Text(
                     text = "MARKAS",
-                    style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 8.sp),
+                    style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = 10.sp),
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(top = 14.dp, start = 8.dp)
+                    modifier = Modifier.padding(start = 10.dp)
                 )
                 Text(
                     text = strings.heroTagline,
@@ -94,12 +95,13 @@ fun AccountsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Broadcast: solid white pill, dark label.
+                    // Broadcast: solid pill, white on dark and near-black on
+                    // light so its shape stays visible in both themes.
                     Row(
                         modifier = Modifier
                             .weight(1f)
                             .clip(CircleShape)
-                            .background(Color.White)
+                            .background(if (dark) Color.White else Color(0xFF140A1A))
                             .clickable { onOpenBroadcast() }
                             .padding(vertical = 14.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -107,13 +109,13 @@ fun AccountsScreen(
                     ) {
                         MarkasIcon(
                             kind = MarkasIconKind.PLAY,
-                            tint = Color(0xFF140A1A),
+                            tint = if (dark) Color(0xFF140A1A) else Color.White,
                             size = 18.dp
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = strings.tabBroadcast,
-                            color = Color(0xFF140A1A),
+                            color = if (dark) Color(0xFF140A1A) else Color.White,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -123,8 +125,16 @@ fun AccountsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                            .background(
+                                if (dark) Color.White.copy(alpha = 0.06f)
+                                else Color.White.copy(alpha = 0.72f)
+                            )
+                            .border(
+                                1.dp,
+                                if (dark) Color.White.copy(alpha = 0.22f)
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                CircleShape
+                            )
                             .clickable { onOpenTeam() }
                             .padding(vertical = 14.dp),
                         horizontalArrangement = Arrangement.Center,

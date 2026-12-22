@@ -415,9 +415,11 @@ fun MarkasApp(store: MarkasStore) {
 }
 
 /**
- * Floating glass pill bar. One solid white pill slides and settles between
- * the four tabs; the selected tab shows dark icon + label on the pill,
- * the rest stay quiet line icons with grey labels.
+ * Floating glass pill bar. One solid pill slides and settles between the
+ * four tabs, white on the dark bar and near-black on the light bar so the
+ * selected shape stays visible in both themes. The selected tab shows the
+ * inverse icon + label on the pill, the rest stay quiet line icons with
+ * grey labels.
  */
 @Composable
 private fun MarkasBottomBar(
@@ -448,7 +450,11 @@ private fun MarkasBottomBar(
                 )
                 .border(
                     1.dp,
-                    androidx.compose.ui.graphics.Color.White.copy(alpha = if (dark) 0.16f else 0.5f),
+                    if (dark) {
+                        androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                    },
                     RoundedCornerShape(32.dp)
                 )
                 .padding(6.dp)
@@ -459,14 +465,24 @@ private fun MarkasBottomBar(
                 animationSpec = MarkasMotion.snappyDp,
                 label = "navPillOffset"
             )
-            // Traveling white pill.
+            // Traveling pill: white on dark, near-black on light, crossfading
+            // with the theme so the selected shape never disappears.
+            val pillColor by animateColorAsState(
+                targetValue = if (dark) {
+                    androidx.compose.ui.graphics.Color.White
+                } else {
+                    androidx.compose.ui.graphics.Color(0xFF140A1A)
+                },
+                animationSpec = MarkasMotion.themeFade,
+                label = "navPillColor"
+            )
             Box(
                 modifier = Modifier
                     .offset(x = pillOffset)
                     .width(itemWidth)
                     .height(52.dp)
                     .clip(RoundedCornerShape(26.dp))
-                    .background(androidx.compose.ui.graphics.Color.White)
+                    .background(pillColor)
             )
             Row(modifier = Modifier.fillMaxSize()) {
                 for ((itemTab, label, icon) in tabs) {
@@ -476,10 +492,10 @@ private fun MarkasBottomBar(
                         animationSpec = MarkasMotion.pop,
                         label = "navIconScale"
                     )
-                    val tint = if (selected) {
-                        androidx.compose.ui.graphics.Color(0xFF140A1A)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    val tint = when {
+                        selected && dark -> androidx.compose.ui.graphics.Color(0xFF140A1A)
+                        selected -> androidx.compose.ui.graphics.Color.White
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                     Column(
                         modifier = Modifier

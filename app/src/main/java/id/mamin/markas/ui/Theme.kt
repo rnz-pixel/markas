@@ -9,12 +9,14 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -118,9 +120,15 @@ fun MarkasTheme(darkTheme: Boolean, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = animated,
         typography = Typography(),
-        shapes = MarkasShapes,
-        content = content
-    )
+        shapes = MarkasShapes
+    ) {
+        // Default content color follows the palette, so a Text without an
+        // explicit color is light on dark glass and dark on light glass
+        // instead of falling back to black in both themes.
+        CompositionLocalProvider(LocalContentColor provides animated.onBackground) {
+            content()
+        }
+    }
 }
 
 @Composable
