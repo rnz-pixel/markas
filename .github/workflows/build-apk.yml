@@ -3,11 +3,14 @@ name: Build Markas APK
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       GRADLE_OPTS: "-Xmx2g -Dfile.encoding=UTF-8"
     steps:
@@ -61,3 +64,21 @@ jobs:
             app/build/outputs/apk/**/*.apk
             checksums.txt
           if-no-files-found: error
+
+      # On a version tag, publish the signed release APKs as direct
+      # Release assets (no zip to extract) with their checksums.
+      - name: Publish GitHub Release assets
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-assets
+          for apk in app/build/outputs/apk/release/*.apk; do
+            name="$(basename "$apk" | sed "s/app-/markas-${GITHUB_REF_NAME}-/")"
+            cp "$apk" "release-assets/$name"
+          done
+          (cd release-assets && sha256sum *.apk > checksums.txt)
+          gh release create "$GITHUB_REF_NAME" release-assets/* \
+            --title "Markas $GITHUB_REF_NAME" \
+            --generate-notes \
+            || gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber
