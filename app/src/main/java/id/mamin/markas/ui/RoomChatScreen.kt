@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -43,10 +45,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import id.mamin.markas.data.ChatMessage
 import id.mamin.markas.data.Team
+import id.mamin.markas.data.TeamMember
 import id.mamin.markas.data.TeamRepository
 import id.mamin.markas.data.TeamResult
 import id.mamin.markas.data.TeamRoom
@@ -84,6 +90,7 @@ fun RoomChatScreen(
     var entered by remember(room.id) { mutableStateOf(false) }
     val listState = rememberLazyListState()
     var nearBottom by remember(room.id) { mutableStateOf(true) }
+    var members by remember(room.id) { mutableStateOf<List<TeamMember>>(emptyList()) }
 
     fun merge(incoming: List<ChatMessage>) {
         val byId = LinkedHashMap<String, ChatMessage>()
@@ -112,6 +119,10 @@ fun RoomChatScreen(
 
     LaunchedEffect(room.id) {
         entered = true
+        when (val result = repository.listMembers(team.id)) {
+            is TeamResult.Success -> members = result.value
+            is TeamResult.Failure -> Unit
+        }
         refresh(showError = true)
         while (true) {
             delay(POLL_INTERVAL_MS)
@@ -209,11 +220,51 @@ fun RoomChatScreen(
                                 MessageBubble(
                                     strings = strings,
                                     message = message,
+                                    memberNames = members.map { it.displayName },
                                     isMine = message.authorId == session.userId,
                                     modifier = Modifier.animateItem(
                                         fadeInSpec = MarkasMotion.fade,
                                         placementSpec = MarkasMotion.snappyOffset
                                     )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            val mentionQuery = MENTION_TAIL.find(draft)?.groupValues?.get(1)
+            if (mentionQuery != null) {
+                val suggestions = members.filter {
+                    it.userId != session.userId &&
+                        it.displayName.contains(mentionQuery, ignoreCase = true)
+                }
+                if (suggestions.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        for (member in suggestions) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .clickable {
+                                        draft = draft.replace(
+                                            MENTION_TAIL,
+                                            "@${member.displayName} "
+                                        )
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = "@${member.displayName}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
                         }
@@ -308,6 +359,7 @@ fun RoomChatScreen(
 private fun MessageBubble(
     strings: Strings,
     message: ChatMessage,
+    memberNames: List<String>,
     isMine: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -369,7 +421,11 @@ private fun MessageBubble(
                 )
             }
             Text(
-                text = message.body,
+                text = highlightedMentions(
+                    message.body,
+                    memberNames,
+                    MaterialTheme.colorScheme.primary
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (isMine) {
                     MaterialTheme.colorScheme.onPrimaryContainer
@@ -379,6 +435,46 @@ private fun MessageBubble(
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
+    }
+}
+
+/** Trailing @partial being typed in the composer. */
+private val MENTION_TAIL = Regex("@([\\p{L}0-9_]*)$")
+
+/**
+ * Bold @mentions of known members (longest names first so full names win),
+ * plus any other @word, in the accent color.
+ */
+private fun highlightedMentions(
+    body: String,
+    memberNames: List<String>,
+    color: Color
+) = buildAnnotatedString {
+    val names = memberNames.filter { it.isNotBlank() }
+        .sortedByDescending { it.length }
+    var index = 0
+    while (index < body.length) {
+        if (body[index] == '@') {
+            val rest = body.substring(index + 1)
+            val name = names.firstOrNull {
+                rest.startsWith(it, ignoreCase = true)
+            }
+            val generic = if (name == null) {
+                Regex("^[\\p{L}0-9_]+").find(rest)?.value
+            } else {
+                null
+            }
+            val mention = name ?: generic
+            if (mention != null) {
+                withStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold)) {
+                    append("@" + mention)
+                }
+                index += 1 + mention.length
+                continue
+            }
+        }
+        append(body[index])
+        index++
     }
 }
 
