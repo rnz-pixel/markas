@@ -1,31 +1,55 @@
 # Roadmap
 
-## M0 Fondasi (selesai sebagian)
+Terakhir diperbarui 2026-12-23. Status build terakhir: CI run #55 hijau
+(74556c1), release signed, artifact `markas-apks`.
+
+## M0 Fondasi (selesai)
 - [x] Analisis repo publik Musenatix
 - [x] Skill fullstack_android_engineer terpasang
 - [x] Scaffold proyek, .gitignore, arsitektur, git init + commit awal
-- [ ] Install JDK 17 + Android SDK, build APK pertama 32-bit dan 64-bit
+- [x] Build APK 32-bit, 64-bit, dan universal di GitHub Actions
+      (mesin dev tidak punya JDK/Android SDK; CI adalah verifikasi resmi)
 
 ## M1 Slot akun
 - [x] CRUD slot, avatar per slot
 - [x] WebView profile terisolasi per slot, buka muse.ai (fallback profile bersama di WebView lama)
 - [x] Tanda akun sedang bekerja, jaga slot tetap hidup
-- [ ] Urutan slot (drag reorder)
+- [ ] Urutan slot (drag reorder / naik-turun)
+- [ ] Warna avatar pilihan pengguna
 
 ## M2 Broadcast, Monitor, Sesi, Pengaturan
 - [x] Broadcast draft ke banyak slot dengan konfirmasi per slot
 - [x] Monitor statistik lokal
 - [x] Halaman Sesi, Pengaturan bahasa ID/EN, tema gelap/terang/sistem
+- [x] Geser kiri-kanan antar tab (pager) dengan pill nav mengikuti jari
+- [x] Header Akun hanya wordmark MARKAS, teks glass terbaca di kedua tema
 - [ ] Probe pemakaian dari halaman, wallpaper
 
 ## M3 Backend dan fitur tim
-- [ ] API auth + RBAC, PostgreSQL, migrasi, health check
-- [ ] Ruang divisi, mention @nama, polling
-- [ ] Stok konten, daftar dan transfer skill
-- [ ] Statistik aktivitas tim, approval inbox manual
+- [x] Backend Supabase: auth email/password, PostgreSQL, RLS di 7 tabel
+      (profiles, teams, team_members, rooms, messages, content_stock, skills)
+- [x] Buat tim, gabung pakai ID tim, daftar anggota, salin ID tim
+- [x] Ruang divisi + chat dua arah (polling 4 detik, riwayat 100 pesan)
+- [x] Stok konten: daftar, tambah, hapus, salin isi
+- [x] Daftar skill + transfer skill ke anggota (kolom assignee_id,
+      status pemegang, opsi lepas tanpa pemegang)
+- [x] Statistik tim: anggota, ruangan, total pesan, stok, skill,
+      kontribusi per anggota, animasi count-up
+- [ ] Mention @nama di chat
+- [ ] Chat realtime websocket (pengganti polling; skema sudah publish
+      messages ke supabase_realtime)
+- [ ] Approval inbox manual
 
 ## M4 Jaringan dan rilis
+- [x] Signing release dari GitHub Actions secrets, checksum tiap APK
+- [ ] GitHub Release untuk versi berikutnya (terakhir v0.3.0)
+- [ ] Update dari dalam aplikasi dengan verifikasi SHA-256
 - [ ] Proxy manual per akun dan semua akun
 - [ ] VPN (VpnService) dan cek IP
-- [ ] Update dari dalam aplikasi dengan verifikasi SHA-256
-- [ ] Signing release, checksum tiap APK, GitHub Release
+
+## Verifikasi yang masih menyusul
+- [ ] Uji live dari aplikasi oleh pemilik: daftar/masuk, buat tim, gabung
+      dari akun kedua, ruangan, chat dua arah, stok, skill + transfer,
+      statistik, geser tab, kedua tema
+- [ ] Embed PostgREST `profiles(display_name)` terverifikasi live
+      (anggota, pesan, stok, skill creator/assignee)

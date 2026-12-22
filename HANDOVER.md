@@ -13,7 +13,8 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - Monitor statistik lokal, Sesi (reset/bersihkan profile), Pengaturan ID/EN,
   tema gelap/terang/sistem, mode jaga slot tetap hidup
 - UI glass gradien ungu-pink-hitam, bottom nav pill melayang 4 tab,
-  transisi morph/spring
+  transisi morph/spring, geser kiri-kanan antar tab (HorizontalPager,
+  pill nav mengikuti posisi jari), header Akun hanya wordmark MARKAS
 - ABI splits armeabi-v7a + arm64-v8a + universal, minSdk 26, targetSdk 35
 - Build resmi di GitHub Actions (gradle :app:assembleDebug :app:assembleRelease),
   heap Gradle 3GB di gradle.properties (R8 butuh itu)
@@ -38,8 +39,8 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   SUPABASE_PUBLISHABLE_KEY. Skema live terverifikasi 2026-12-23 lewat
   Management API: 7 tabel public ada, RLS aktif di semuanya, project
   ACTIVE_HEALTHY di ap-southeast-1. Uji live auth dari aplikasi menyusul.
-- Batch 2 ruangan divisi + chat terimplementasi 2026-12-23 (CI dan uji
-  live menyusul): daftar/buat ruangan di detail tim, layar chat dengan
+- Batch 2 ruangan divisi + chat terimplementasi 2026-12-23 (CI hijau
+  run #51, uji live menyusul): daftar/buat ruangan di detail tim, layar chat dengan
   bubble sendiri vs anggota lain, nama pengirim dari embed profiles,
   composer kirim pesan, dan polling 4 detik selama ruangan terbuka
   (LaunchedEffect, berhenti saat keluar, merge per ID tanpa duplikat,
@@ -48,33 +49,48 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   messages ke supabase_realtime, jadi upgrade realtime websocket adalah
   langkah berikutnya bila polling terasa kurang. Riwayat chat dibatasi
   100 pesan terbaru.
-- Batch 3 stok konten + daftar skill terimplementasi 2026-12-23 (CI dan
-  uji live menyusul): di detail tim ada section Stok Konten dan Daftar
-  Skill dengan daftar (terbaru dulu), tambah, hapus dengan konfirmasi,
-  nama penambah dari embed profiles, dan salin isi konten. Sesuai skema
-  saat ini: content_stock hanya title/body/created_by (tanpa status atau
-  platform) dan skills hanya name/description/payload/created_by (tanpa
-  kolom assignee), jadi transfer skill belum ada; itu butuh kolom
-  assignee_id baru di skema dulu, jangan dikarang di klien. Placeholder
-  "Segera hadir" dan string-nya sudah dihapus semua.
+- Batch 3 stok konten + daftar skill terimplementasi 2026-12-23 (CI hijau
+  run #51, uji live menyusul): di detail tim ada section Stok Konten dan
+  Daftar Skill dengan daftar (terbaru dulu), tambah, hapus dengan
+  konfirmasi, nama penambah dari embed profiles, dan salin isi konten.
+  content_stock hanya title/body/created_by (tanpa status atau platform).
+  Placeholder "Segera hadir" dan string-nya sudah dihapus semua.
+- Transfer skill selesai 2026-12-23 (CI hijau run #53): kolom
+  assignee_id ditambahkan ke tabel skills live lewat Management API dan
+  ke schema.sql (alter idempotent). Skill menampilkan pemegangnya
+  ("Dipegang [nama]" / "Belum dipegang siapa pun"), tombol Transfer
+  membuka daftar anggota, ada opsi lepas tanpa pemegang. Karena skills
+  kini punya dua FK ke profiles, embed PostgREST wajib menyebut FK:
+  creator:profiles!skills_created_by_fkey dan
+  assignee:profiles!skills_assignee_id_fkey.
+- Statistik tim selesai 2026-12-23 (CI hijau run #54, count-up run #55):
+  kartu di detail tim berisi jumlah anggota, ruangan, total pesan
+  (dihitung server lewat Content-Range, join rooms!inner), stok, skill,
+  plus kontribusi per anggota. Angka beranimasi count-up 0,9 detik dari 0
+  tiap layar pertama dibuat.
+- Signing release TERBUKTI 2026-12-23 (run #51 hijau, release signed):
+  secret keystore yang ditempel lewat form web berulang kali rusak
+  (checksum hasil decode tidak cocok), jadi secret dikirim lewat GitHub
+  REST API terenkripsi sealed-box memakai fine-grained PAT pemilik
+  (Secrets read/write, repo ini saja). Tiga secret aktif:
+  MARKAS_KEYSTORE_BASE64, MARKAS_KEYSTORE_PASSWORD, MARKAS_KEY_PASSWORD;
+  alias default markas terbukti benar. Salinan keystore lokal sudah
+  dihapus. APK dikirim ke pemilik sebagai link run/artifact GitHub
+  (lampiran chat tidak bisa diunduh pemilik).
 
 ## Yang belum dikerjakan (prioritas)
-1. Verifikasi CI Batch 2 dan 3, lalu uji live dari aplikasi: daftar,
-   masuk, buat tim, gabung dari akun kedua, buat ruangan, chat dua arah
-   antar akun (polling 4 detik), tambah/hapus stok konten dan skill dari
-   dua akun. Transfer skill menyusul setelah skema punya kolom assignee.
-2. Poles UI dari feedback pengguna sudah dikerjakan (d7e2cd0): teks kartu
-   glass terbaca di tema gelap (warna konten onSurface dari tema/kartu),
-   pill bottom nav gelap di tema terang, header Akun hanya wordmark
-   MARKAS + tagline tanpa chip logo. Sisa: gradien tema terang
-   (lavender-putih-glow pink) bila masih diinginkan.
-3. Signing release: workflow sudah decode keystore dari GitHub Actions
-   secrets (MARKAS_KEYSTORE_BASE64, MARKAS_KEYSTORE_PASSWORD,
-   MARKAS_KEY_PASSWORD; alias default markas) dan ketiga secret sudah
-   diisi pemilik 2026-12-23. Tinggal verifikasi release APK hasil CI
-   benar-benar signed.
-4. Fitur lokal lanjutan: urutan slot naik/turun, warna avatar, wallpaper,
+1. Uji live dari aplikasi oleh pemilik: daftar, masuk, buat tim, gabung
+   dari akun kedua pakai ID tim, buat ruangan, chat dua arah (polling
+   4 detik), tambah/hapus stok dan skill, transfer skill, statistik,
+   geser antar tab, tema gelap/terang. Embed profiles belum terverifikasi
+   live; bila insert sukses di database tapi respons embed error, UI bisa
+   melaporkan gagal padahal data tersimpan — periksa dari pesan error
+   persis di aplikasi.
+2. Fitur lokal lanjutan: urutan slot naik/turun, warna avatar, wallpaper,
    cek update dari GitHub Releases.
+3. Mention @nama di chat, lalu upgrade chat polling ke realtime websocket.
+4. GitHub Release versi berikutnya dan bump Gradle dari 8.9.
+5. Gradien tema terang (lavender-putih-glow pink) bila masih diinginkan.
 
 ## Keputusan desain yang jangan diubah tanpa alasan
 - Clean-room: kode/nama/aset sendiri, jangan menyalin Musenatix.
