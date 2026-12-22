@@ -6,14 +6,11 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -198,12 +195,7 @@ fun WebViewScreen(
             )
 
             // Branded loading state instead of a white flash.
-            AnimatedVisibility(
-                visible = !firstPageLoaded,
-                enter = fadeIn(MarkasMotion.fade),
-                exit = fadeOut(MarkasMotion.fade),
-                modifier = Modifier.fillMaxSize()
-            ) {
+            if (!firstPageLoaded) {
                 val pulse = rememberInfiniteTransition(label = "logoPulse")
                 val pulseScale by pulse.animateFloat(
                     initialValue = 0.94f,
