@@ -41,6 +41,8 @@ jobs:
           if [ -n "$MARKAS_KEYSTORE_BASE64_1" ]; then
             MARKAS_KEYSTORE_BASE64="$MARKAS_KEYSTORE_BASE64_1$MARKAS_KEYSTORE_BASE64_2$MARKAS_KEYSTORE_BASE64_3$MARKAS_KEYSTORE_BASE64_4"
           fi
+          # Lengths only, never values: diagnoses truncated pastes.
+          echo "keystore base64 length: ${#MARKAS_KEYSTORE_BASE64} (chunks: ${#MARKAS_KEYSTORE_BASE64_1}/${#MARKAS_KEYSTORE_BASE64_2}/${#MARKAS_KEYSTORE_BASE64_3}/${#MARKAS_KEYSTORE_BASE64_4})"
           if [ -n "$MARKAS_KEYSTORE_BASE64" ]; then
             # Tolerate line wrapping / stray whitespace from a pasted secret.
             printf '%s' "$MARKAS_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/markas.keystore"
