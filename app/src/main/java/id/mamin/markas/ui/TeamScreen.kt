@@ -2,6 +2,9 @@ package id.mamin.markas.ui
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -1294,11 +1297,11 @@ private fun TeamStatsCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    StatTile(strings.statMembers, members.size.toString())
-                    StatTile(strings.statRooms, roomCount.toString())
-                    StatTile(strings.statMessages, messageCount?.toString() ?: "…")
-                    StatTile(strings.statStock, stock.size.toString())
-                    StatTile(strings.statSkills, skills.size.toString())
+                    StatTile(strings.statMembers, members.size)
+                    StatTile(strings.statRooms, roomCount)
+                    StatTile(strings.statMessages, messageCount)
+                    StatTile(strings.statStock, stock.size)
+                    StatTile(strings.statSkills, skills.size)
                 }
                 if (members.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1322,10 +1325,17 @@ private fun TeamStatsCard(
 }
 
 @Composable
-private fun StatTile(label: String, value: String) {
+private fun StatTile(label: String, value: Int?) {
+    // Count-up: starts at 0 on first composition and eases into the real
+    // value; later changes animate from the previous number.
+    val animated by animateIntAsState(
+        targetValue = value ?: 0,
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "statCountUp"
+    )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = value,
+            text = if (value == null) "…" else animated.toString(),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
