@@ -26,6 +26,7 @@ class MarkasStore(context: Context) {
         val LANGUAGE = stringPreferencesKey("language")
         val THEME = stringPreferencesKey("theme")
         val KEEP_ALIVE = booleanPreferencesKey("keep_alive")
+        val WALLPAPER = stringPreferencesKey("wallpaper")
         val TEAM_SESSION = stringPreferencesKey("team_session_json")
     }
 
@@ -41,7 +42,8 @@ class MarkasStore(context: Context) {
         AppSettings(
             language = prefs[Keys.LANGUAGE] ?: "id",
             theme = prefs[Keys.THEME] ?: "dark",
-            keepAlive = prefs[Keys.KEEP_ALIVE] ?: true
+            keepAlive = prefs[Keys.KEEP_ALIVE] ?: true,
+            wallpaper = prefs[Keys.WALLPAPER] ?: "aurora"
         )
     }
 
@@ -71,6 +73,7 @@ class MarkasStore(context: Context) {
             it[Keys.LANGUAGE] = settings.language
             it[Keys.THEME] = settings.theme
             it[Keys.KEEP_ALIVE] = settings.keepAlive
+            it[Keys.WALLPAPER] = settings.wallpaper
         }
     }
 

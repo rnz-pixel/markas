@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +58,8 @@ fun AccountsScreen(
     onRenameSlot: (Slot, String) -> Unit,
     onDeleteSlot: (Slot) -> Unit,
     onResetSlot: (Slot) -> Unit,
+    onMoveSlot: (Slot, Int) -> Unit,
+    onSlotColor: (Slot, Int) -> Unit,
     onOpenBroadcast: () -> Unit,
     onOpenTeam: () -> Unit
 ) {
@@ -182,7 +185,7 @@ fun AccountsScreen(
             }
         }
 
-        items(slots, key = { it.id }) { slot ->
+        itemsIndexed(slots, key = { _, slot -> slot.id }) { index, slot ->
             val interactionSource = remember { MutableInteractionSource() }
             val status = slot.status(workingIds)
             GlassCard(
@@ -234,6 +237,36 @@ fun AccountsScreen(
                                 maxLines = 1
                             )
                         }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "▲",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (index > 0) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+                            },
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(enabled = index > 0) { onMoveSlot(slot, -1) }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                        Text(
+                            text = "▼",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (index < slots.lastIndex) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+                            },
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(enabled = index < slots.lastIndex) {
+                                    onMoveSlot(slot, 1)
+                                }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
                     }
                     Text(
                         text = strings.edit,
@@ -351,11 +384,13 @@ fun AccountsScreen(
             title = strings.editSlot,
             initialName = slot.name,
             strings = strings,
+            initialColorIndex = slot.colorIndex,
             onDismiss = { editingSlot = null },
             onConfirm = { name ->
                 editingSlot = null
                 onRenameSlot(slot, name)
             },
+            onColorChange = { colorIndex -> onSlotColor(slot, colorIndex) },
             onDelete = {
                 editingSlot = null
                 deletingSlot = slot
@@ -431,9 +466,12 @@ private fun SlotNameDialog(
     strings: Strings,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    initialColorIndex: Int? = null,
+    onColorChange: ((Int) -> Unit)? = null
 ) {
     var name by remember { mutableStateOf(initialName) }
+    var colorIndex by remember { mutableStateOf(initialColorIndex ?: 0) }
     AnimatedDialog(onDismiss = onDismiss) {
         Text(
             text = title,
@@ -450,6 +488,41 @@ private fun SlotNameDialog(
                 .fillMaxWidth()
                 .padding(top = 14.dp)
         )
+        if (initialColorIndex != null && onColorChange != null) {
+            Text(
+                text = strings.avatarColor,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 16.dp)
+            )
+            Row(
+                modifier = Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                for (index in 0 until avatarPaletteSize) {
+                    val (bg, _) = avatarColors(index)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(bg)
+                            .border(
+                                width = if (index == colorIndex) 2.5.dp else 1.dp,
+                                color = if (index == colorIndex) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    Color.White.copy(alpha = 0.25f)
+                                },
+                                shape = CircleShape
+                            )
+                            .clickable {
+                                colorIndex = index
+                                onColorChange(index)
+                            }
+                    )
+                }
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()

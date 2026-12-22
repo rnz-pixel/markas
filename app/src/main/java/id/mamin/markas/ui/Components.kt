@@ -74,6 +74,8 @@ private val AvatarPalette = listOf(
     Color(0xFF1E2A4F) to Color(0xFFC8D4F5)
 )
 
+val avatarPaletteSize: Int get() = AvatarPalette.size
+
 fun avatarColors(colorIndex: Int): Pair<Color, Color> =
     AvatarPalette[((colorIndex % AvatarPalette.size) + AvatarPalette.size) % AvatarPalette.size]
 
@@ -267,28 +269,42 @@ fun isDarkPalette(): Boolean = MaterialTheme.colorScheme.background.luminance() 
  * Static brushes only, nothing animates per frame.
  */
 @Composable
-fun MarkasBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun MarkasBackground(
+    modifier: Modifier = Modifier,
+    wallpaper: String = "aurora",
+    content: @Composable () -> Unit
+) {
     val dark = isDarkPalette()
-    val base = if (dark) {
-        Brush.verticalGradient(
-            colorStops = arrayOf(
-                0f to Color(0xFF2A0A4A),
-                0.38f to Color(0xFF0B0512),
-                0.72f to Color(0xFF070408),
-                1f to Color(0xFF1C0516)
-            )
-        )
-    } else {
-        Brush.verticalGradient(
-            colorStops = arrayOf(
-                0f to Color(0xFFEDE9FE),
-                0.45f to Color(0xFFFBF5FA),
-                1f to Color(0xFFFCE7F3)
-            )
-        )
+    val (top, mid, bottom, glowColor) = when (wallpaper) {
+        "sunset" -> if (dark) {
+            listOf(0xFF3B0A2A, 0xFF12060F, 0xFF2A0E05, 0xFFF97316)
+        } else {
+            listOf(0xFFFFE4E6, 0xFFFFF7ED, 0xFFFFEDD5, 0xFFFB923C)
+        }
+        "ocean" -> if (dark) {
+            listOf(0xFF062A3B, 0xFF04101A, 0xFF03141F, 0xFF0EA5E9)
+        } else {
+            listOf(0xFFE0F2FE, 0xFFF0FDFA, 0xFFCCFBF1, 0xFF38BDF8)
+        }
+        "mono" -> if (dark) {
+            listOf(0xFF1F1F23, 0xFF0A0A0C, 0xFF141416, 0xFFA1A1AA)
+        } else {
+            listOf(0xFFF4F4F5, 0xFFFAFAFA, 0xFFE4E4E7, 0xFF71717A)
+        }
+        else -> if (dark) {
+            listOf(0xFF2A0A4A, 0xFF0B0512, 0xFF1C0516, 0xFFDB2777)
+        } else {
+            listOf(0xFFEDE9FE, 0xFFFBF5FA, 0xFFFCE7F3, 0xFFEC4899)
+        }
     }
-    val glow = if (dark) Color(0xFFDB2777).copy(alpha = 0.34f)
-    else Color(0xFFEC4899).copy(alpha = 0.16f)
+    val base = Brush.verticalGradient(
+        colorStops = arrayOf(
+            0f to Color(top),
+            0.45f to Color(mid),
+            1f to Color(bottom)
+        )
+    )
+    val glow = Color(glowColor).copy(alpha = if (dark) 0.34f else 0.16f)
     Box(modifier = modifier.fillMaxSize().background(base)) {
         Box(
             modifier = Modifier

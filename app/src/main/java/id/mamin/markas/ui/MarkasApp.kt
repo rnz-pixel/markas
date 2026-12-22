@@ -149,7 +149,7 @@ fun MarkasApp(store: MarkasStore) {
     }
 
     MarkasTheme(darkTheme = darkTheme) {
-        MarkasBackground(modifier = Modifier.fillMaxSize()) {
+        MarkasBackground(modifier = Modifier.fillMaxSize(), wallpaper = settings.wallpaper) {
             // Container morph between the tab UI and a slot's WebView screen.
             AnimatedContent(
                 targetState = openSlotId,
@@ -371,6 +371,33 @@ fun MarkasApp(store: MarkasStore) {
                                                 }
                                             },
                                             onResetSlot = { slot -> closeSession(slot) },
+                                            onMoveSlot = { slot, direction ->
+                                                updateSlots { list ->
+                                                    val from = list.indexOfFirst {
+                                                        it.id == slot.id
+                                                    }
+                                                    val to = from + direction
+                                                    if (from < 0 || to !in list.indices) {
+                                                        list
+                                                    } else {
+                                                        list.toMutableList().apply {
+                                                            val moved = removeAt(from)
+                                                            add(to, moved)
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            onSlotColor = { slot, colorIndex ->
+                                                updateSlots { list ->
+                                                    list.map {
+                                                        if (it.id == slot.id) {
+                                                            it.copy(colorIndex = colorIndex)
+                                                        } else {
+                                                            it
+                                                        }
+                                                    }
+                                                }
+                                            },
                                             onOpenBroadcast = {
                                                 overlayOrdinal = Overlay.BROADCAST.ordinal
                                             },
