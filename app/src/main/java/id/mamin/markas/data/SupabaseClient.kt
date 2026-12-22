@@ -29,7 +29,8 @@ class SupabaseClient(
 
     data class Response(
         val statusCode: Int,
-        val body: String
+        val body: String,
+        val headers: Map<String, String> = emptyMap()
     ) {
         val isSuccess: Boolean get() = statusCode in 200..299
 
@@ -63,6 +64,16 @@ class SupabaseClient(
 
     suspend fun restGet(pathAndQuery: String, accessToken: String): Response =
         request(method = "GET", path = "/rest/v1$pathAndQuery", payload = null, accessToken = accessToken)
+
+    /** Exact row count via PostgREST Content-Range, fetching one row max. */
+    suspend fun restCount(pathAndQuery: String, accessToken: String): Response =
+        request(
+            method = "GET",
+            path = "/rest/v1$pathAndQuery",
+            payload = null,
+            accessToken = accessToken,
+            prefer = "count=exact"
+        )
 
     suspend fun restPost(
         pathAndQuery: String,
@@ -134,7 +145,10 @@ class SupabaseClient(
             val body = stream?.use { input ->
                 BufferedReader(InputStreamReader(input, Charsets.UTF_8)).readText()
             } ?: ""
-            Response(statusCode = status, body = body)
+            val headers = connection.headerFields.entries
+                .filter { it.key != null }
+                .associate { it.key.lowercase() to it.value.joinToString(",") }
+            Response(statusCode = status, body = body, headers = headers)
         } finally {
             connection?.disconnect()
         }

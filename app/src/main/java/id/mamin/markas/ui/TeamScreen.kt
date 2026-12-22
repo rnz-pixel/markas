@@ -94,6 +94,7 @@ fun TeamScreen(
     var skills by remember { mutableStateOf<List<TeamSkill>>(emptyList()) }
     var skillsLoaded by remember { mutableStateOf(false) }
     var skillsBusy by remember { mutableStateOf(false) }
+    var messageCount by remember { mutableStateOf<Int?>(null) }
     var busy by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
@@ -182,6 +183,15 @@ fun TeamScreen(
         }
     }
 
+    fun loadMessageCount(team: Team) {
+        scope.launch {
+            when (val result = repository.countTeamMessages(team.id)) {
+                is TeamResult.Success -> messageCount = result.value
+                is TeamResult.Failure -> messageCount = null
+            }
+        }
+    }
+
     fun loadTeamDetail(team: Team) {
         loadMembers(team)
         rooms = emptyList()
@@ -193,6 +203,8 @@ fun TeamScreen(
         skills = emptyList()
         skillsLoaded = false
         loadSkills(team)
+        messageCount = null
+        loadMessageCount(team)
     }
 
     LaunchedEffect(repository) {
@@ -212,6 +224,7 @@ fun TeamScreen(
                 stockLoaded = false
                 skills = emptyList()
                 skillsLoaded = false
+                messageCount = null
             }
         }
     }
@@ -426,6 +439,7 @@ fun TeamScreen(
                                     skills = skills,
                                     skillsLoaded = skillsLoaded,
                                     skillsBusy = skillsBusy,
+                                    messageCount = messageCount,
                                     busy = busy,
                                     onBackToList = { selectedTeam = null },
                                     onRefreshMembers = { loadMembers(team) },
@@ -947,6 +961,7 @@ private fun TeamDetail(
     skills: List<TeamSkill>,
     skillsLoaded: Boolean,
     skillsBusy: Boolean,
+    messageCount: Int?,
     busy: Boolean,
     onBackToList: () -> Unit,
     onRefreshMembers: () -> Unit,
@@ -1020,6 +1035,15 @@ private fun TeamDetail(
                 }
             }
         }
+
+        TeamStatsCard(
+            strings = strings,
+            members = members,
+            roomCount = rooms.size,
+            messageCount = messageCount,
+            stock = stock,
+            skills = skills
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1247,6 +1271,70 @@ private fun TeamDetail(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TeamStatsCard(
+    strings: Strings,
+    members: List<TeamMember>,
+    roomCount: Int,
+    messageCount: Int?,
+    stock: List<ContentStockItem>,
+    skills: List<TeamSkill>
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TeamSectionTitle(strings.teamStats)
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    StatTile(strings.statMembers, members.size.toString())
+                    StatTile(strings.statRooms, roomCount.toString())
+                    StatTile(strings.statMessages, messageCount?.toString() ?: "…")
+                    StatTile(strings.statStock, stock.size.toString())
+                    StatTile(strings.statSkills, skills.size.toString())
+                }
+                if (members.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (member in members) {
+                            Text(
+                                text = String.format(
+                                    strings.statContribution,
+                                    member.displayName,
+                                    stock.count { it.createdById == member.userId },
+                                    skills.count { it.assigneeId == member.userId }
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatTile(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

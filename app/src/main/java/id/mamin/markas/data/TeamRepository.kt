@@ -290,6 +290,32 @@ class TeamRepository(
 
     // --- Rooms and chat (Batch 2) ---
 
+    /** Total chat messages across every room of the team. */
+    suspend fun countTeamMessages(teamId: String): TeamResult<Int> {
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return result
+        }
+        return try {
+            val response = client.restCount(
+                "/messages?select=id,rooms!inner(team_id)" +
+                    "&rooms.team_id=eq.${SupabaseClient.encode(teamId)}&limit=1",
+                session.accessToken
+            )
+            if (!response.isSuccess) return serverFailure(response)
+            val total = response.headers["content-range"]
+                ?.substringAfterLast('/')
+                ?.toIntOrNull()
+                ?: response.jsonArray()?.length()
+                ?: 0
+            TeamResult.Success(total)
+        } catch (e: IOException) {
+            networkFailure(e)
+        } catch (e: Exception) {
+            unknownFailure(e)
+        }
+    }
+
     suspend fun listRooms(teamId: String): TeamResult<List<TeamRoom>> {
         val session = when (val result = validSession()) {
             is TeamResult.Success -> result.value
