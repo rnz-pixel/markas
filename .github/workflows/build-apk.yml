@@ -31,7 +31,16 @@ jobs:
       - name: Decode release keystore (if configured)
         env:
           MARKAS_KEYSTORE_BASE64: ${{ secrets.MARKAS_KEYSTORE_BASE64 }}
+          # Chunked fallback: long pastes into the secret form proved
+          # unreliable, so the value may arrive as four ordered chunks.
+          MARKAS_KEYSTORE_BASE64_1: ${{ secrets.MARKAS_KEYSTORE_BASE64_1 }}
+          MARKAS_KEYSTORE_BASE64_2: ${{ secrets.MARKAS_KEYSTORE_BASE64_2 }}
+          MARKAS_KEYSTORE_BASE64_3: ${{ secrets.MARKAS_KEYSTORE_BASE64_3 }}
+          MARKAS_KEYSTORE_BASE64_4: ${{ secrets.MARKAS_KEYSTORE_BASE64_4 }}
         run: |
+          if [ -n "$MARKAS_KEYSTORE_BASE64_1" ]; then
+            MARKAS_KEYSTORE_BASE64="$MARKAS_KEYSTORE_BASE64_1$MARKAS_KEYSTORE_BASE64_2$MARKAS_KEYSTORE_BASE64_3$MARKAS_KEYSTORE_BASE64_4"
+          fi
           if [ -n "$MARKAS_KEYSTORE_BASE64" ]; then
             # Tolerate line wrapping / stray whitespace from a pasted secret.
             printf '%s' "$MARKAS_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/markas.keystore"
