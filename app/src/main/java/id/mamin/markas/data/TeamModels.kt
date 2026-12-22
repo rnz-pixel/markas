@@ -34,6 +34,24 @@ data class TeamMember(
     val joinedAt: String
 )
 
+/** Division room inside a team. The schema has no creator column. */
+data class TeamRoom(
+    val id: String,
+    val teamId: String,
+    val name: String,
+    val createdAt: String
+)
+
+/** One chat message. [authorName] is resolved from the author's profile. */
+data class ChatMessage(
+    val id: String,
+    val roomId: String,
+    val authorId: String,
+    val authorName: String,
+    val body: String,
+    val createdAt: String
+)
+
 enum class TeamErrorKind {
     NOT_CONFIGURED,
     VALIDATION,

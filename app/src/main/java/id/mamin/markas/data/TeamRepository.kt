@@ -288,6 +288,178 @@ class TeamRepository(
         }
     }
 
+    // --- Rooms and chat (Batch 2) ---
+
+    suspend fun listRooms(teamId: String): TeamResult<List<TeamRoom>> {
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return result
+        }
+        return try {
+            val response = client.restGet(
+                "/rooms?select=id,team_id,name,created_at" +
+                    "&team_id=eq.${SupabaseClient.encode(teamId)}" +
+                    "&order=created_at.asc",
+                session.accessToken
+            )
+            if (!response.isSuccess) return serverFailure(response)
+            val rooms = mutableListOf<TeamRoom>()
+            val array = response.jsonArray()
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    val row = array.optJSONObject(i) ?: continue
+                    parseRoom(row, fallbackTeamId = teamId)?.let { rooms += it }
+                }
+            }
+            TeamResult.Success(rooms)
+        } catch (e: IOException) {
+            networkFailure(e)
+        } catch (e: Exception) {
+            unknownFailure(e)
+        }
+    }
+
+    suspend fun createRoom(teamId: String, name: String): TeamResult<TeamRoom> {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) {
+            return failure(TeamErrorKind.VALIDATION, "Room name is required.")
+        }
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return result
+        }
+        return try {
+            // rooms has no created_by column; RLS only requires membership.
+            val response = client.restPost(
+                pathAndQuery = "/rooms",
+                payload = JSONObject()
+                    .put("team_id", teamId)
+                    .put("name", cleanName),
+                accessToken = session.accessToken,
+                prefer = "return=representation"
+            )
+            if (!response.isSuccess) return serverFailure(response)
+            val row = response.jsonArray()?.optJSONObject(0)
+                ?: return failure(TeamErrorKind.SERVER, "Room was created without a response.")
+            val room = parseRoom(row, fallbackTeamId = teamId)
+                ?: return failure(TeamErrorKind.SERVER, "Room was created without an ID.")
+            TeamResult.Success(room)
+        } catch (e: IOException) {
+            networkFailure(e)
+        } catch (e: Exception) {
+            unknownFailure(e)
+        }
+    }
+
+    /**
+     * Newest [limit] messages in a room, returned oldest first for display.
+     * Author names come from the profiles embed on author_id.
+     */
+    suspend fun listMessages(
+        roomId: String,
+        limit: Int = MESSAGE_PAGE_SIZE
+    ): TeamResult<List<ChatMessage>> {
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return result
+        }
+        return try {
+            val response = client.restGet(
+                "/messages?select=id,room_id,author_id,body,created_at,profiles(display_name)" +
+                    "&room_id=eq.${SupabaseClient.encode(roomId)}" +
+                    "&order=created_at.desc&limit=$limit",
+                session.accessToken
+            )
+            if (!response.isSuccess) return serverFailure(response)
+            val messages = mutableListOf<ChatMessage>()
+            val array = response.jsonArray()
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    val row = array.optJSONObject(i) ?: continue
+                    parseMessage(row, session)?.let { messages += it }
+                }
+            }
+            TeamResult.Success(messages.reversed())
+        } catch (e: IOException) {
+            networkFailure(e)
+        } catch (e: Exception) {
+            unknownFailure(e)
+        }
+    }
+
+    suspend fun sendMessage(roomId: String, body: String): TeamResult<ChatMessage> {
+        val cleanBody = body.trim()
+        if (cleanBody.isBlank()) {
+            return failure(TeamErrorKind.VALIDATION, "Message is empty.")
+        }
+        if (cleanBody.length > MAX_MESSAGE_LENGTH) {
+            return failure(
+                TeamErrorKind.VALIDATION,
+                "Message is longer than $MAX_MESSAGE_LENGTH characters."
+            )
+        }
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return result
+        }
+        return try {
+            val response = client.restPost(
+                pathAndQuery = "/messages?select=id,room_id,author_id,body,created_at,profiles(display_name)",
+                payload = JSONObject()
+                    .put("room_id", roomId)
+                    .put("author_id", session.userId)
+                    .put("body", cleanBody),
+                accessToken = session.accessToken,
+                prefer = "return=representation"
+            )
+            if (!response.isSuccess) return serverFailure(response)
+            val row = response.jsonArray()?.optJSONObject(0)
+                ?: return failure(TeamErrorKind.SERVER, "Message was sent without a response.")
+            val message = parseMessage(row, session)
+                ?: return failure(TeamErrorKind.SERVER, "Message was sent without an ID.")
+            TeamResult.Success(message)
+        } catch (e: IOException) {
+            networkFailure(e)
+        } catch (e: Exception) {
+            unknownFailure(e)
+        }
+    }
+
+    private fun parseRoom(row: JSONObject, fallbackTeamId: String): TeamRoom? {
+        val id = row.optString("id")
+        if (id.isBlank()) return null
+        return TeamRoom(
+            id = id,
+            teamId = row.optString("team_id").ifBlank { fallbackTeamId },
+            name = row.optString("name"),
+            createdAt = row.optString("created_at")
+        )
+    }
+
+    private fun parseMessage(row: JSONObject, session: TeamSession): ChatMessage? {
+        val id = row.optString("id")
+        if (id.isBlank()) return null
+        val authorId = row.optString("author_id")
+        val profileName = row.optJSONObject("profiles")
+            ?.optString("display_name")
+            ?.trim()
+            .orEmpty()
+        return ChatMessage(
+            id = id,
+            roomId = row.optString("room_id"),
+            authorId = authorId,
+            authorName = profileName.ifBlank {
+                if (authorId == session.userId) {
+                    session.displayName.ifBlank { session.email }
+                } else {
+                    authorId.take(8)
+                }
+            },
+            body = row.optString("body"),
+            createdAt = row.optString("created_at")
+        )
+    }
+
     // --- Session handling ---
 
     private suspend fun validSession(): TeamResult<TeamSession> {
@@ -439,4 +611,10 @@ class TeamRepository(
 
     private fun failure(kind: TeamErrorKind, message: String): TeamResult.Failure =
         TeamResult.Failure(kind = kind, message = message)
+
+    companion object {
+        /** Chat history page: newest messages kept on screen. */
+        const val MESSAGE_PAGE_SIZE = 100
+        const val MAX_MESSAGE_LENGTH = 4000
+    }
 }

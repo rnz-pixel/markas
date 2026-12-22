@@ -38,25 +38,32 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   SUPABASE_PUBLISHABLE_KEY. Skema live terverifikasi 2026-12-23 lewat
   Management API: 7 tabel public ada, RLS aktif di semuanya, project
   ACTIVE_HEALTHY di ap-southeast-1. Uji live auth dari aplikasi menyusul.
+- Batch 2 ruangan divisi + chat terimplementasi 2026-12-23 (CI dan uji
+  live menyusul): daftar/buat ruangan di detail tim, layar chat dengan
+  bubble sendiri vs anggota lain, nama pengirim dari embed profiles,
+  composer kirim pesan, dan polling 4 detik selama ruangan terbuka
+  (LaunchedEffect, berhenti saat keluar, merge per ID tanpa duplikat,
+  auto-scroll hanya bila pembaca di dekat pesan terakhir). Polling
+  dipilih karena belum ada dependensi websocket; skema sudah publish
+  messages ke supabase_realtime, jadi upgrade realtime websocket adalah
+  langkah berikutnya bila polling terasa kurang. Riwayat chat dibatasi
+  100 pesan terbaru. Stok konten dan skill masih "Segera hadir" (Batch 3).
 
 ## Yang belum dikerjakan (prioritas)
-1. Verifikasi live Batch 1 dari aplikasi (daftar, masuk, buat tim, gabung
-   dari akun kedua). Lanjut Batch 2: ruangan divisi + chat pesan
-   (realtime/polling).
-   Batch 3: stok konten + daftar/transfer skill. Ruangan, chat, stok, dan
-   skill masih berlabel "Segera hadir" di layar Tim.
-2. Poles UI dari feedback pengguna:
-   - Mode gelap: ada teks hitam tidak terbaca di kartu glass (label section,
-     teks penjelasan, Tentang) — semua Text harus onSurface/onSurfaceVariant.
-   - Mode terang: pill terpilih bottom nav harus gelap agar terlihat.
-   - Header Akun: hapus chip logo, cukup teks MARKAS + tagline.
-   - Gradien tema terang diperbarui (lavender-putih-glow pink).
-3. Signing release: keystore sudah dibuat pemilik (alias markas), konfigurasi
-   signing di app/build.gradle.kts membaca env MARKAS_KEYSTORE_PATH,
-   MARKAS_KEYSTORE_PASSWORD, MARKAS_KEY_ALIAS, MARKAS_KEY_PASSWORD.
-   Perlu GitHub Actions secrets MARKAS_KEYSTORE_BASE64,
-   MARKAS_KEYSTORE_PASSWORD, MARKAS_KEY_PASSWORD dan update workflow
-   .github/workflows/build-apk.yml untuk decode keystore.
+1. Verifikasi CI Batch 2, lalu uji live dari aplikasi: daftar, masuk,
+   buat tim, gabung dari akun kedua, buat ruangan, chat dua arah antar
+   akun (polling 4 detik). Lanjut Batch 3: stok konten +
+   daftar/transfer skill, masih berlabel "Segera hadir" di layar Tim.
+2. Poles UI dari feedback pengguna sudah dikerjakan (d7e2cd0): teks kartu
+   glass terbaca di tema gelap (warna konten onSurface dari tema/kartu),
+   pill bottom nav gelap di tema terang, header Akun hanya wordmark
+   MARKAS + tagline tanpa chip logo. Sisa: gradien tema terang
+   (lavender-putih-glow pink) bila masih diinginkan.
+3. Signing release: workflow sudah decode keystore dari GitHub Actions
+   secrets (MARKAS_KEYSTORE_BASE64, MARKAS_KEYSTORE_PASSWORD,
+   MARKAS_KEY_PASSWORD; alias default markas) dan ketiga secret sudah
+   diisi pemilik 2026-12-23. Tinggal verifikasi release APK hasil CI
+   benar-benar signed.
 4. Fitur lokal lanjutan: urutan slot naik/turun, warna avatar, wallpaper,
    cek update dari GitHub Releases.
 

@@ -56,15 +56,16 @@ import id.mamin.markas.data.TeamErrorKind
 import id.mamin.markas.data.TeamMember
 import id.mamin.markas.data.TeamRepository
 import id.mamin.markas.data.TeamResult
+import id.mamin.markas.data.TeamRoom
 import id.mamin.markas.data.TeamSession
 import kotlinx.coroutines.launch
 
 private enum class TeamStage { LOADING, NOT_CONFIGURED, AUTH, TEAMS, DETAIL }
 
 /**
- * Team screen, Batch 1: Supabase auth, my teams, create and join by team ID,
- * and the member list. Rooms, chat, content stock, and skills stay labelled
- * coming soon until their batches land.
+ * Team screen: Supabase auth, my teams, create and join by team ID, the
+ * member list (Batch 1), and division rooms opening into chat (Batch 2).
+ * Content stock and skills stay labelled coming soon until Batch 3.
  */
 @Composable
 fun TeamScreen(
@@ -80,6 +81,10 @@ fun TeamScreen(
     var selectedTeam by remember { mutableStateOf<Team?>(null) }
     var members by remember { mutableStateOf<List<TeamMember>>(emptyList()) }
     var membersLoaded by remember { mutableStateOf(false) }
+    var rooms by remember { mutableStateOf<List<TeamRoom>>(emptyList()) }
+    var roomsLoaded by remember { mutableStateOf(false) }
+    var roomsBusy by remember { mutableStateOf(false) }
+    var selectedRoom by remember { mutableStateOf<TeamRoom?>(null) }
     var busy by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
@@ -123,6 +128,28 @@ fun TeamScreen(
         }
     }
 
+    fun loadRooms(team: Team) {
+        scope.launch {
+            roomsBusy = true
+            when (val result = repository.listRooms(team.id)) {
+                is TeamResult.Success -> {
+                    rooms = result.value
+                    roomsLoaded = true
+                    errorMessage = null
+                }
+                is TeamResult.Failure -> showFailure(result)
+            }
+            roomsBusy = false
+        }
+    }
+
+    fun loadTeamDetail(team: Team) {
+        loadMembers(team)
+        rooms = emptyList()
+        roomsLoaded = false
+        loadRooms(team)
+    }
+
     LaunchedEffect(repository) {
         repository.session.collect { current ->
             session = current
@@ -131,14 +158,35 @@ fun TeamScreen(
                 teams = emptyList()
                 teamsLoaded = false
                 selectedTeam = null
+                selectedRoom = null
                 members = emptyList()
                 membersLoaded = false
+                rooms = emptyList()
+                roomsLoaded = false
             }
         }
     }
 
     LaunchedEffect(session?.userId) {
         if (session != null && repository.isConfigured) loadTeams()
+    }
+
+    val chatRoom = selectedRoom
+    val chatTeam = selectedTeam
+    val chatSession = session
+    if (chatRoom != null && chatTeam != null && chatSession != null) {
+        RoomChatScreen(
+            strings = strings,
+            repository = repository,
+            team = chatTeam,
+            room = chatRoom,
+            session = chatSession,
+            onBack = {
+                selectedRoom = null
+                loadRooms(chatTeam)
+            }
+        )
+        return
     }
 
     val stage = when {
@@ -262,7 +310,7 @@ fun TeamScreen(
                                         onClick = {
                                             selectedTeam = team
                                             members = emptyList()
-                                            loadMembers(team)
+                                            loadTeamDetail(team)
                                         }
                                     )
                                 }
@@ -280,7 +328,7 @@ fun TeamScreen(
                                                 teams = teams + result.value
                                                 teamsLoaded = true
                                                 selectedTeam = result.value
-                                                loadMembers(result.value)
+                                                loadTeamDetail(result.value)
                                             }
                                             is TeamResult.Failure -> showFailure(result)
                                         }
@@ -303,7 +351,7 @@ fun TeamScreen(
                                                 }
                                                 teamsLoaded = true
                                                 selectedTeam = result.value
-                                                loadMembers(result.value)
+                                                loadTeamDetail(result.value)
                                             }
                                             is TeamResult.Failure -> showFailure(result)
                                         }
@@ -311,7 +359,7 @@ fun TeamScreen(
                                     }
                                 }
                             )
-                            ComingSoonSection(strings)
+                            ToolsComingSoonSection(strings)
                         }
                         TeamStage.DETAIL -> {
                             val team = selectedTeam
@@ -321,11 +369,35 @@ fun TeamScreen(
                                     team = team,
                                     members = members,
                                     membersLoaded = membersLoaded,
+                                    rooms = rooms,
+                                    roomsLoaded = roomsLoaded,
+                                    roomsBusy = roomsBusy,
                                     busy = busy,
                                     onBackToList = { selectedTeam = null },
-                                    onRefreshMembers = { loadMembers(team) }
+                                    onRefreshMembers = { loadMembers(team) },
+                                    onRefreshRooms = { loadRooms(team) },
+                                    onOpenRoom = { room -> selectedRoom = room },
+                                    onCreateRoom = { name ->
+                                        scope.launch {
+                                            roomsBusy = true
+                                            infoMessage = null
+                                            when (
+                                                val result =
+                                                    repository.createRoom(team.id, name)
+                                            ) {
+                                                is TeamResult.Success -> {
+                                                    errorMessage = null
+                                                    rooms = rooms + result.value
+                                                    roomsLoaded = true
+                                                    selectedRoom = result.value
+                                                }
+                                                is TeamResult.Failure -> showFailure(result)
+                                            }
+                                            roomsBusy = false
+                                        }
+                                    }
                                 )
-                                ComingSoonSection(strings)
+                                ToolsComingSoonSection(strings)
                             }
                         }
                     }
@@ -335,7 +407,7 @@ fun TeamScreen(
     }
 }
 
-private fun Strings.teamErrorMessage(failure: TeamResult.Failure): String = when (failure.kind) {
+internal fun Strings.teamErrorMessage(failure: TeamResult.Failure): String = when (failure.kind) {
     TeamErrorKind.NOT_CONFIGURED -> teamErrorNotConfigured
     TeamErrorKind.NETWORK -> teamErrorNetwork
     TeamErrorKind.SESSION_EXPIRED -> teamErrorSession
@@ -718,9 +790,15 @@ private fun TeamDetail(
     team: Team,
     members: List<TeamMember>,
     membersLoaded: Boolean,
+    rooms: List<TeamRoom>,
+    roomsLoaded: Boolean,
+    roomsBusy: Boolean,
     busy: Boolean,
     onBackToList: () -> Unit,
-    onRefreshMembers: () -> Unit
+    onRefreshMembers: () -> Unit,
+    onRefreshRooms: () -> Unit,
+    onOpenRoom: (TeamRoom) -> Unit,
+    onCreateRoom: (String) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -778,6 +856,27 @@ private fun TeamDetail(
                 }
             }
         }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TeamSectionTitle(strings.chatRooms)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onRefreshRooms, enabled = !roomsBusy) {
+                Text(strings.teamRefresh, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        if (roomsBusy && !roomsLoaded) {
+            LoadingCard(strings)
+        } else if (rooms.isEmpty()) {
+            EmptyCard(strings.teamNoRooms)
+        } else {
+            for (room in rooms) {
+                RoomRow(strings = strings, room = room, onClick = { onOpenRoom(room) })
+            }
+        }
+        CreateRoomCard(strings = strings, busy = roomsBusy, onCreate = onCreateRoom)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -852,16 +951,96 @@ private fun MemberRow(strings: Strings, member: TeamMember) {
 }
 
 @Composable
-private fun ComingSoonSection(strings: Strings) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TeamSectionTitle(strings.chatRooms)
-        for (division in 1..3) {
-            TeamMenuRow(
-                icon = MarkasIconKind.HASH,
-                title = String.format(strings.division, division.toString()),
-                subtitle = strings.comingSoon
+private fun RoomRow(strings: Strings, room: TeamRoom, onClick: () -> Unit) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.07f))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                MarkasIcon(
+                    kind = MarkasIconKind.HASH,
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    size = 22.dp
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = room.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+                Text(
+                    text = strings.roomTapToChat,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            Text(
+                text = "›",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun CreateRoomCard(
+    strings: Strings,
+    busy: Boolean,
+    onCreate: (String) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text = strings.roomCreate,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(strings.roomName) },
+                placeholder = { Text(strings.roomNameHint) },
+                singleLine = true,
+                colors = teamTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    onCreate(name)
+                    name = ""
+                },
+                enabled = !busy && name.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(strings.roomCreate, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolsComingSoonSection(strings: Strings) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TeamSectionTitle(strings.toolsAndPages)
         TeamMenuRow(
             icon = MarkasIconKind.BOX,
