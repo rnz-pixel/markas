@@ -12,8 +12,8 @@ android {
         applicationId = "id.mamin.markas"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     // 32-bit (armeabi-v7a) and 64-bit (arm64-v8a) split APKs, plus universal.
@@ -66,5 +66,7 @@ dependencies {
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    // Explicit: Flow/suspend APIs used by the DataStore layer.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
