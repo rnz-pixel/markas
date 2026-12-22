@@ -77,6 +77,15 @@ class SupabaseClient(
         prefer = prefer
     )
 
+    suspend fun restDelete(pathAndQuery: String, accessToken: String): Response =
+        request(
+            method = "DELETE",
+            path = "/rest/v1$pathAndQuery",
+            payload = null,
+            accessToken = accessToken,
+            prefer = "return=minimal"
+        )
+
     private suspend fun request(
         method: String,
         path: String,

@@ -52,6 +52,36 @@ data class ChatMessage(
     val createdAt: String
 )
 
+/**
+ * One shared content stock item. The schema has no status or platform
+ * column, only title, body, and who added it.
+ */
+data class ContentStockItem(
+    val id: String,
+    val teamId: String,
+    val title: String,
+    val body: String,
+    val createdById: String,
+    val createdByName: String,
+    val createdAt: String
+)
+
+/**
+ * One shared skill registry entry. The schema has no assignee column yet,
+ * so skills are shared with the whole team; transfer needs a schema change.
+ * [payloadJson] is the raw jsonb payload, kept for future structured data.
+ */
+data class TeamSkill(
+    val id: String,
+    val teamId: String,
+    val name: String,
+    val description: String,
+    val payloadJson: String,
+    val createdById: String,
+    val createdByName: String,
+    val createdAt: String
+)
+
 enum class TeamErrorKind {
     NOT_CONFIGURED,
     VALIDATION,

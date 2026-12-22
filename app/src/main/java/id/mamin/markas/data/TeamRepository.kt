@@ -425,6 +425,250 @@ class TeamRepository(
         }
     }
 
+    // --- Content stock and skills (Batch 3) ---
+    // Schema note: content_stock has no status/platform column and skills
+    // has no assignee column, so both are list/add/delete shared with the
+    // whole team. Skill transfer waits for an assignee column in the schema.
+
+    suspend fun listContentStock(teamId: String): TeamResult<List<ContentStockItem>> {
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return result
+        }
+        return try {
+            val response = client.restGet(
+                "/content_stock?select=id,team_id,title,body,created_by,created_at,profiles(display_name)" +
+                    "&team_id=eq.${SupabaseClient.encode(teamId)}" +
+                    "&order=created_at.desc",
+                session.accessToken
+            )
+            if (!response.isSuccess) return serverFailure(response)
+            val items = mutableListOf<ContentStockItem>()
+            val array = response.jsonArray()
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    val row = array.optJSONObject(i) ?: continue
+                    parseContentStock(row, session, fallbackTeamId = teamId)?.let { items += it }
+                }
+            }
+            TeamResult.Success(items)
+        } catch (e: IOException) {
+            networkFailure(e)
+        } catch (e: Exception) {
+            unknownFailure(e)
+        }
+    }
+
+    suspend fun addContentStock(
+        teamId: String,
+        title: String,
+        body: String
+    ): TeamResult<ContentStockItem> {
+        val cleanTitle = title.trim()
+        val cleanBody = body.trim()
+        if (cleanTitle.isBlank()) {
+            return failure(TeamErrorKind.VALIDATION, "Content title is required.")
+        }
+        if (cleanBody.length > MAX_CONTENT_BODY_LENGTH) {
+            return failure(
+                TeamErrorKind.VALIDATION,
+                "Content body is longer than $MAX_CONTENT_BODY_LENGTH characters."
+            )
+        }
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return result
+        }
+        return try {
+            val response = client.restPost(
+                pathAndQuery = "/content_stock?select=id,team_id,title,body,created_by,created_at,profiles(display_name)",
+                payload = JSONObject()
+                    .put("team_id", teamId)
+                    .put("title", cleanTitle)
+                    .put("body", cleanBody)
+                    .put("created_by", session.userId),
+                accessToken = session.accessToken,
+                prefer = "return=representation"
+            )
+            if (!response.isSuccess) return serverFailure(response)
+            val row = response.jsonArray()?.optJSONObject(0)
+                ?: return failure(TeamErrorKind.SERVER, "Content was added without a response.")
+            val item = parseContentStock(row, session, fallbackTeamId = teamId)
+                ?: return failure(TeamErrorKind.SERVER, "Content was added without an ID.")
+            TeamResult.Success(item)
+        } catch (e: IOException) {
+            networkFailure(e)
+        } catch (e: Exception) {
+            unknownFailure(e)
+        }
+    }
+
+    suspend fun deleteContentStock(itemId: String): TeamResult<Unit> {
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return result
+        }
+        return try {
+            val response = client.restDelete(
+                "/content_stock?id=eq.${SupabaseClient.encode(itemId)}",
+                session.accessToken
+            )
+            if (!response.isSuccess) return serverFailure(response)
+            TeamResult.Success(Unit)
+        } catch (e: IOException) {
+            networkFailure(e)
+        } catch (e: Exception) {
+            unknownFailure(e)
+        }
+    }
+
+    suspend fun listSkills(teamId: String): TeamResult<List<TeamSkill>> {
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return result
+        }
+        return try {
+            val response = client.restGet(
+                "/skills?select=id,team_id,name,description,payload,created_by,created_at,profiles(display_name)" +
+                    "&team_id=eq.${SupabaseClient.encode(teamId)}" +
+                    "&order=created_at.desc",
+                session.accessToken
+            )
+            if (!response.isSuccess) return serverFailure(response)
+            val skills = mutableListOf<TeamSkill>()
+            val array = response.jsonArray()
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    val row = array.optJSONObject(i) ?: continue
+                    parseSkill(row, session, fallbackTeamId = teamId)?.let { skills += it }
+                }
+            }
+            TeamResult.Success(skills)
+        } catch (e: IOException) {
+            networkFailure(e)
+        } catch (e: Exception) {
+            unknownFailure(e)
+        }
+    }
+
+    suspend fun addSkill(
+        teamId: String,
+        name: String,
+        description: String
+    ): TeamResult<TeamSkill> {
+        val cleanName = name.trim()
+        val cleanDescription = description.trim()
+        if (cleanName.isBlank()) {
+            return failure(TeamErrorKind.VALIDATION, "Skill name is required.")
+        }
+        if (cleanDescription.length > MAX_SKILL_DESCRIPTION_LENGTH) {
+            return failure(
+                TeamErrorKind.VALIDATION,
+                "Skill description is longer than $MAX_SKILL_DESCRIPTION_LENGTH characters."
+            )
+        }
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return result
+        }
+        return try {
+            val response = client.restPost(
+                pathAndQuery = "/skills?select=id,team_id,name,description,payload,created_by,created_at,profiles(display_name)",
+                payload = JSONObject()
+                    .put("team_id", teamId)
+                    .put("name", cleanName)
+                    .put("description", cleanDescription)
+                    .put("payload", JSONObject())
+                    .put("created_by", session.userId),
+                accessToken = session.accessToken,
+                prefer = "return=representation"
+            )
+            if (!response.isSuccess) return serverFailure(response)
+            val row = response.jsonArray()?.optJSONObject(0)
+                ?: return failure(TeamErrorKind.SERVER, "Skill was added without a response.")
+            val skill = parseSkill(row, session, fallbackTeamId = teamId)
+                ?: return failure(TeamErrorKind.SERVER, "Skill was added without an ID.")
+            TeamResult.Success(skill)
+        } catch (e: IOException) {
+            networkFailure(e)
+        } catch (e: Exception) {
+            unknownFailure(e)
+        }
+    }
+
+    suspend fun deleteSkill(skillId: String): TeamResult<Unit> {
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return result
+        }
+        return try {
+            val response = client.restDelete(
+                "/skills?id=eq.${SupabaseClient.encode(skillId)}",
+                session.accessToken
+            )
+            if (!response.isSuccess) return serverFailure(response)
+            TeamResult.Success(Unit)
+        } catch (e: IOException) {
+            networkFailure(e)
+        } catch (e: Exception) {
+            unknownFailure(e)
+        }
+    }
+
+    private fun parseContentStock(
+        row: JSONObject,
+        session: TeamSession,
+        fallbackTeamId: String
+    ): ContentStockItem? {
+        val id = row.optString("id")
+        if (id.isBlank()) return null
+        val createdById = row.optString("created_by")
+        return ContentStockItem(
+            id = id,
+            teamId = row.optString("team_id").ifBlank { fallbackTeamId },
+            title = row.optString("title"),
+            body = row.optString("body"),
+            createdById = createdById,
+            createdByName = profileName(row, session, createdById),
+            createdAt = row.optString("created_at")
+        )
+    }
+
+    private fun parseSkill(
+        row: JSONObject,
+        session: TeamSession,
+        fallbackTeamId: String
+    ): TeamSkill? {
+        val id = row.optString("id")
+        if (id.isBlank()) return null
+        val createdById = row.optString("created_by")
+        return TeamSkill(
+            id = id,
+            teamId = row.optString("team_id").ifBlank { fallbackTeamId },
+            name = row.optString("name"),
+            description = row.optString("description"),
+            payloadJson = row.optJSONObject("payload")?.toString() ?: "{}",
+            createdById = createdById,
+            createdByName = profileName(row, session, createdById),
+            createdAt = row.optString("created_at")
+        )
+    }
+
+    /** Display name from the profiles embed, with the same fallbacks as members. */
+    private fun profileName(row: JSONObject, session: TeamSession, userId: String): String {
+        val embedded = row.optJSONObject("profiles")
+            ?.optString("display_name")
+            ?.trim()
+            .orEmpty()
+        return embedded.ifBlank {
+            when {
+                userId.isBlank() -> ""
+                userId == session.userId -> session.displayName.ifBlank { session.email }
+                else -> userId.take(8)
+            }
+        }
+    }
+
     private fun parseRoom(row: JSONObject, fallbackTeamId: String): TeamRoom? {
         val id = row.optString("id")
         if (id.isBlank()) return null
@@ -616,5 +860,7 @@ class TeamRepository(
         /** Chat history page: newest messages kept on screen. */
         const val MESSAGE_PAGE_SIZE = 100
         const val MAX_MESSAGE_LENGTH = 4000
+        const val MAX_CONTENT_BODY_LENGTH = 10000
+        const val MAX_SKILL_DESCRIPTION_LENGTH = 2000
     }
 }

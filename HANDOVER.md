@@ -47,13 +47,22 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   dipilih karena belum ada dependensi websocket; skema sudah publish
   messages ke supabase_realtime, jadi upgrade realtime websocket adalah
   langkah berikutnya bila polling terasa kurang. Riwayat chat dibatasi
-  100 pesan terbaru. Stok konten dan skill masih "Segera hadir" (Batch 3).
+  100 pesan terbaru.
+- Batch 3 stok konten + daftar skill terimplementasi 2026-12-23 (CI dan
+  uji live menyusul): di detail tim ada section Stok Konten dan Daftar
+  Skill dengan daftar (terbaru dulu), tambah, hapus dengan konfirmasi,
+  nama penambah dari embed profiles, dan salin isi konten. Sesuai skema
+  saat ini: content_stock hanya title/body/created_by (tanpa status atau
+  platform) dan skills hanya name/description/payload/created_by (tanpa
+  kolom assignee), jadi transfer skill belum ada; itu butuh kolom
+  assignee_id baru di skema dulu, jangan dikarang di klien. Placeholder
+  "Segera hadir" dan string-nya sudah dihapus semua.
 
 ## Yang belum dikerjakan (prioritas)
-1. Verifikasi CI Batch 2, lalu uji live dari aplikasi: daftar, masuk,
-   buat tim, gabung dari akun kedua, buat ruangan, chat dua arah antar
-   akun (polling 4 detik). Lanjut Batch 3: stok konten +
-   daftar/transfer skill, masih berlabel "Segera hadir" di layar Tim.
+1. Verifikasi CI Batch 2 dan 3, lalu uji live dari aplikasi: daftar,
+   masuk, buat tim, gabung dari akun kedua, buat ruangan, chat dua arah
+   antar akun (polling 4 detik), tambah/hapus stok konten dan skill dari
+   dua akun. Transfer skill menyusul setelah skema punya kolom assignee.
 2. Poles UI dari feedback pengguna sudah dikerjakan (d7e2cd0): teks kartu
    glass terbaca di tema gelap (warna konten onSurface dari tema/kartu),
    pill bottom nav gelap di tema terang, header Akun hanya wordmark

@@ -49,8 +49,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.mamin.markas.data.ContentStockItem
 import id.mamin.markas.data.Team
 import id.mamin.markas.data.TeamErrorKind
 import id.mamin.markas.data.TeamMember
@@ -58,14 +60,15 @@ import id.mamin.markas.data.TeamRepository
 import id.mamin.markas.data.TeamResult
 import id.mamin.markas.data.TeamRoom
 import id.mamin.markas.data.TeamSession
+import id.mamin.markas.data.TeamSkill
 import kotlinx.coroutines.launch
 
 private enum class TeamStage { LOADING, NOT_CONFIGURED, AUTH, TEAMS, DETAIL }
 
 /**
  * Team screen: Supabase auth, my teams, create and join by team ID, the
- * member list (Batch 1), and division rooms opening into chat (Batch 2).
- * Content stock and skills stay labelled coming soon until Batch 3.
+ * member list (Batch 1), division rooms opening into chat (Batch 2), and
+ * shared content stock plus the skill list in the team detail (Batch 3).
  */
 @Composable
 fun TeamScreen(
@@ -85,6 +88,12 @@ fun TeamScreen(
     var roomsLoaded by remember { mutableStateOf(false) }
     var roomsBusy by remember { mutableStateOf(false) }
     var selectedRoom by remember { mutableStateOf<TeamRoom?>(null) }
+    var stock by remember { mutableStateOf<List<ContentStockItem>>(emptyList()) }
+    var stockLoaded by remember { mutableStateOf(false) }
+    var stockBusy by remember { mutableStateOf(false) }
+    var skills by remember { mutableStateOf<List<TeamSkill>>(emptyList()) }
+    var skillsLoaded by remember { mutableStateOf(false) }
+    var skillsBusy by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
@@ -143,11 +152,47 @@ fun TeamScreen(
         }
     }
 
+    fun loadStock(team: Team) {
+        scope.launch {
+            stockBusy = true
+            when (val result = repository.listContentStock(team.id)) {
+                is TeamResult.Success -> {
+                    stock = result.value
+                    stockLoaded = true
+                    errorMessage = null
+                }
+                is TeamResult.Failure -> showFailure(result)
+            }
+            stockBusy = false
+        }
+    }
+
+    fun loadSkills(team: Team) {
+        scope.launch {
+            skillsBusy = true
+            when (val result = repository.listSkills(team.id)) {
+                is TeamResult.Success -> {
+                    skills = result.value
+                    skillsLoaded = true
+                    errorMessage = null
+                }
+                is TeamResult.Failure -> showFailure(result)
+            }
+            skillsBusy = false
+        }
+    }
+
     fun loadTeamDetail(team: Team) {
         loadMembers(team)
         rooms = emptyList()
         roomsLoaded = false
         loadRooms(team)
+        stock = emptyList()
+        stockLoaded = false
+        loadStock(team)
+        skills = emptyList()
+        skillsLoaded = false
+        loadSkills(team)
     }
 
     LaunchedEffect(repository) {
@@ -163,6 +208,10 @@ fun TeamScreen(
                 membersLoaded = false
                 rooms = emptyList()
                 roomsLoaded = false
+                stock = emptyList()
+                stockLoaded = false
+                skills = emptyList()
+                skillsLoaded = false
             }
         }
     }
@@ -359,7 +408,6 @@ fun TeamScreen(
                                     }
                                 }
                             )
-                            ToolsComingSoonSection(strings)
                         }
                         TeamStage.DETAIL -> {
                             val team = selectedTeam
@@ -372,6 +420,12 @@ fun TeamScreen(
                                     rooms = rooms,
                                     roomsLoaded = roomsLoaded,
                                     roomsBusy = roomsBusy,
+                                    stock = stock,
+                                    stockLoaded = stockLoaded,
+                                    stockBusy = stockBusy,
+                                    skills = skills,
+                                    skillsLoaded = skillsLoaded,
+                                    skillsBusy = skillsBusy,
                                     busy = busy,
                                     onBackToList = { selectedTeam = null },
                                     onRefreshMembers = { loadMembers(team) },
@@ -395,9 +449,80 @@ fun TeamScreen(
                                             }
                                             roomsBusy = false
                                         }
+                                    },
+                                    onRefreshStock = { loadStock(team) },
+                                    onAddStock = { title, body ->
+                                        scope.launch {
+                                            stockBusy = true
+                                            infoMessage = null
+                                            when (
+                                                val result =
+                                                    repository.addContentStock(team.id, title, body)
+                                            ) {
+                                                is TeamResult.Success -> {
+                                                    errorMessage = null
+                                                    stock = listOf(result.value) + stock
+                                                    stockLoaded = true
+                                                }
+                                                is TeamResult.Failure -> showFailure(result)
+                                            }
+                                            stockBusy = false
+                                        }
+                                    },
+                                    onDeleteStock = { item ->
+                                        scope.launch {
+                                            stockBusy = true
+                                            infoMessage = null
+                                            when (
+                                                val result =
+                                                    repository.deleteContentStock(item.id)
+                                            ) {
+                                                is TeamResult.Success -> {
+                                                    errorMessage = null
+                                                    stock = stock.filterNot { it.id == item.id }
+                                                }
+                                                is TeamResult.Failure -> showFailure(result)
+                                            }
+                                            stockBusy = false
+                                        }
+                                    },
+                                    onRefreshSkills = { loadSkills(team) },
+                                    onAddSkill = { name, description ->
+                                        scope.launch {
+                                            skillsBusy = true
+                                            infoMessage = null
+                                            when (
+                                                val result =
+                                                    repository.addSkill(team.id, name, description)
+                                            ) {
+                                                is TeamResult.Success -> {
+                                                    errorMessage = null
+                                                    skills = listOf(result.value) + skills
+                                                    skillsLoaded = true
+                                                }
+                                                is TeamResult.Failure -> showFailure(result)
+                                            }
+                                            skillsBusy = false
+                                        }
+                                    },
+                                    onDeleteSkill = { skill ->
+                                        scope.launch {
+                                            skillsBusy = true
+                                            infoMessage = null
+                                            when (
+                                                val result =
+                                                    repository.deleteSkill(skill.id)
+                                            ) {
+                                                is TeamResult.Success -> {
+                                                    errorMessage = null
+                                                    skills = skills.filterNot { it.id == skill.id }
+                                                }
+                                                is TeamResult.Failure -> showFailure(result)
+                                            }
+                                            skillsBusy = false
+                                        }
                                     }
                                 )
-                                ToolsComingSoonSection(strings)
                             }
                         }
                     }
@@ -793,15 +918,29 @@ private fun TeamDetail(
     rooms: List<TeamRoom>,
     roomsLoaded: Boolean,
     roomsBusy: Boolean,
+    stock: List<ContentStockItem>,
+    stockLoaded: Boolean,
+    stockBusy: Boolean,
+    skills: List<TeamSkill>,
+    skillsLoaded: Boolean,
+    skillsBusy: Boolean,
     busy: Boolean,
     onBackToList: () -> Unit,
     onRefreshMembers: () -> Unit,
     onRefreshRooms: () -> Unit,
     onOpenRoom: (TeamRoom) -> Unit,
-    onCreateRoom: (String) -> Unit
+    onCreateRoom: (String) -> Unit,
+    onRefreshStock: () -> Unit,
+    onAddStock: (String, String) -> Unit,
+    onDeleteStock: (ContentStockItem) -> Unit,
+    onRefreshSkills: () -> Unit,
+    onAddSkill: (String, String) -> Unit,
+    onDeleteSkill: (TeamSkill) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    var deletingStock by remember { mutableStateOf<ContentStockItem?>(null) }
+    var deletingSkill by remember { mutableStateOf<TeamSkill?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBackToList) {
@@ -882,6 +1021,62 @@ private fun TeamDetail(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            TeamSectionTitle(strings.contentStock)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onRefreshStock, enabled = !stockBusy) {
+                Text(strings.teamRefresh, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        if (stockBusy && !stockLoaded) {
+            LoadingCard(strings)
+        } else if (stock.isEmpty()) {
+            EmptyCard(strings.stockEmpty)
+        } else {
+            for (item in stock) {
+                ContentStockRow(
+                    strings = strings,
+                    item = item,
+                    busy = stockBusy,
+                    onCopy = {
+                        clipboard.setText(AnnotatedString(item.body))
+                        Toast.makeText(context, strings.stockCopied, Toast.LENGTH_LONG).show()
+                    },
+                    onDelete = { deletingStock = item }
+                )
+            }
+        }
+        AddContentStockCard(strings = strings, busy = stockBusy, onAdd = onAddStock)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TeamSectionTitle(strings.skillList)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onRefreshSkills, enabled = !skillsBusy) {
+                Text(strings.teamRefresh, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        if (skillsBusy && !skillsLoaded) {
+            LoadingCard(strings)
+        } else if (skills.isEmpty()) {
+            EmptyCard(strings.skillEmpty)
+        } else {
+            for (skill in skills) {
+                SkillRow(
+                    strings = strings,
+                    skill = skill,
+                    busy = skillsBusy,
+                    onDelete = { deletingSkill = skill }
+                )
+            }
+        }
+        AddSkillCard(strings = strings, busy = skillsBusy, onAdd = onAddSkill)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             TeamSectionTitle(strings.members)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onRefreshMembers, enabled = !busy) {
@@ -895,6 +1090,78 @@ private fun TeamDetail(
         } else {
             for (member in members) {
                 MemberRow(strings = strings, member = member)
+            }
+        }
+    }
+
+    val stockToDelete = deletingStock
+    if (stockToDelete != null) {
+        AnimatedDialog(onDismiss = { deletingStock = null }) {
+            Text(
+                text = strings.stockDeleteTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = String.format(strings.stockDeleteBody, stockToDelete.title),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = { deletingStock = null }) {
+                    Text(strings.cancel, color = MaterialTheme.colorScheme.primary)
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = {
+                        deletingStock = null
+                        onDeleteStock(stockToDelete)
+                    }
+                ) {
+                    Text(strings.delete, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    val skillToDelete = deletingSkill
+    if (skillToDelete != null) {
+        AnimatedDialog(onDismiss = { deletingSkill = null }) {
+            Text(
+                text = strings.skillDeleteTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = String.format(strings.skillDeleteBody, skillToDelete.name),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = { deletingSkill = null }) {
+                    Text(strings.cancel, color = MaterialTheme.colorScheme.primary)
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = {
+                        deletingSkill = null
+                        onDeleteSkill(skillToDelete)
+                    }
+                ) {
+                    Text(strings.delete, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
@@ -1039,31 +1306,240 @@ private fun CreateRoomCard(
 }
 
 @Composable
-private fun ToolsComingSoonSection(strings: Strings) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TeamSectionTitle(strings.toolsAndPages)
-        TeamMenuRow(
-            icon = MarkasIconKind.BOX,
-            title = strings.contentStock,
-            subtitle = strings.comingSoon
-        )
-        TeamMenuRow(
-            icon = MarkasIconKind.LIST,
-            title = strings.skillList,
-            subtitle = strings.comingSoon
-        )
-        TeamMenuRow(
-            icon = MarkasIconKind.SWAP,
-            title = strings.transferSkill,
-            subtitle = strings.comingSoon
-        )
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
+private fun ContentStockRow(
+    strings: Strings,
+    item: ContentStockItem,
+    busy: Boolean,
+    onCopy: () -> Unit,
+    onDelete: () -> Unit
+) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.07f))
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    MarkasIcon(
+                        kind = MarkasIconKind.BOX,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        size = 20.dp
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (item.createdByName.isNotBlank()) {
+                        Text(
+                            text = String.format(strings.addedBy, item.createdByName),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                }
+            }
+            if (item.body.isNotBlank()) {
+                Text(
+                    text = item.body,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                if (item.body.isNotBlank()) {
+                    TextButton(onClick = onCopy, enabled = !busy) {
+                        Text(strings.stockCopy, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                TextButton(onClick = onDelete, enabled = !busy) {
+                    Text(strings.delete, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddContentStockCard(
+    strings: Strings,
+    busy: Boolean,
+    onAdd: (String, String) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var body by remember { mutableStateOf("") }
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
             Text(
-                text = strings.teamNote,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp)
+                text = strings.stockAdd,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
             )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text(strings.stockTitle) },
+                placeholder = { Text(strings.stockTitleHint) },
+                singleLine = true,
+                colors = teamTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = body,
+                onValueChange = { body = it },
+                label = { Text(strings.stockBody) },
+                placeholder = { Text(strings.stockBodyHint) },
+                minLines = 3,
+                colors = teamTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    onAdd(title, body)
+                    title = ""
+                    body = ""
+                },
+                enabled = !busy && title.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(strings.stockAdd, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkillRow(
+    strings: Strings,
+    skill: TeamSkill,
+    busy: Boolean,
+    onDelete: () -> Unit
+) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.07f))
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    MarkasIcon(
+                        kind = MarkasIconKind.LIST,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        size = 20.dp
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = skill.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (skill.createdByName.isNotBlank()) {
+                        Text(
+                            text = String.format(strings.addedBy, skill.createdByName),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                }
+                TextButton(onClick = onDelete, enabled = !busy) {
+                    Text(strings.delete, color = MaterialTheme.colorScheme.error)
+                }
+            }
+            if (skill.description.isNotBlank()) {
+                Text(
+                    text = skill.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddSkillCard(
+    strings: Strings,
+    busy: Boolean,
+    onAdd: (String, String) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text = strings.skillAdd,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(strings.skillName) },
+                placeholder = { Text(strings.skillNameHint) },
+                singleLine = true,
+                colors = teamTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it },
+                label = { Text(strings.skillDescription) },
+                placeholder = { Text(strings.skillDescriptionHint) },
+                minLines = 3,
+                colors = teamTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    onAdd(name, description)
+                    name = ""
+                    description = ""
+                },
+                enabled = !busy && name.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(strings.skillAdd, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -1123,56 +1599,4 @@ private fun TeamSectionTitle(title: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
     )
-}
-
-@Composable
-private fun TeamMenuRow(
-    icon: MarkasIconKind,
-    title: String,
-    subtitle: String
-) {
-    GlassCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.07f))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                MarkasIcon(
-                    kind = icon,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    size = 22.dp
-                )
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-            Text(
-                text = "›",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
 }
