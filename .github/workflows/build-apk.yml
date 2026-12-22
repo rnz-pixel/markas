@@ -50,6 +50,7 @@ jobs:
             while [ $(( ${#clean} % 4 )) -ne 0 ]; do clean="${clean}="; done
             printf '%s' "$clean" | base64 -d > "$RUNNER_TEMP/markas.keystore"
             test -s "$RUNNER_TEMP/markas.keystore"
+            sha256sum "$RUNNER_TEMP/markas.keystore"
             echo "MARKAS_KEYSTORE_PATH=$RUNNER_TEMP/markas.keystore" >> "$GITHUB_ENV"
             echo "Release signing keystore decoded."
           else
