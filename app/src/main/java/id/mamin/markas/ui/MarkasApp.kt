@@ -9,15 +9,12 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -35,11 +32,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -88,6 +88,14 @@ fun MarkasApp(store: MarkasStore) {
 
     var tabOrdinal by rememberSaveable { mutableStateOf(Tab.ACCOUNTS.ordinal) }
     val tab = Tab.entries[tabOrdinal.coerceIn(0, Tab.entries.lastIndex)]
+    // Swipeable tab pages: the pager is the source of truth while swiping,
+    // the bottom bar animates it on tap, and both stay in sync.
+    val pagerState = rememberPagerState(
+        initialPage = tabOrdinal.coerceIn(0, Tab.entries.lastIndex)
+    ) { Tab.entries.size }
+    LaunchedEffect(pagerState.currentPage) {
+        tabOrdinal = pagerState.currentPage
+    }
     var overlayOrdinal by rememberSaveable { mutableStateOf(Overlay.NONE.ordinal) }
     val overlay = Overlay.entries[overlayOrdinal]
     var openSlotId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -198,8 +206,17 @@ fun MarkasApp(store: MarkasStore) {
                         bottomBar = {
                             if (overlay == Overlay.NONE) MarkasBottomBar(
                                 tab = tab,
+                                pagePosition = pagerState.currentPage +
+                                    pagerState.currentPageOffsetFraction,
                                 strings = strings,
-                                onTabChange = { tabOrdinal = it.ordinal }
+                                onTabChange = { target ->
+                                    scope.launch {
+                                        pagerState.animateScrollToPage(
+                                            target.ordinal,
+                                            animationSpec = MarkasMotion.snappy
+                                        )
+                                    }
+                                }
                             )
                         }
                     ) { padding ->
@@ -306,23 +323,15 @@ fun MarkasApp(store: MarkasStore) {
                                             onBack = { overlayOrdinal = Overlay.NONE.ordinal }
                                         )
                                         Overlay.NONE -> {
-                                // Direction-aware tab transition.
-                                AnimatedContent(
-                                    targetState = tab,
-                                    transitionSpec = {
-                                        val forward = targetState.ordinal > initialState.ordinal
-                                        val direction = if (forward) 1 else -1
-                                        (slideInHorizontally(MarkasMotion.snappyOffset) {
-                                            direction * it / 5
-                                        } + fadeIn(MarkasMotion.fade)).togetherWith(
-                                            slideOutHorizontally(MarkasMotion.snappyOffset) {
-                                                -direction * it / 5
-                                            } + fadeOut(MarkasMotion.fadeFast)
-                                        )
-                                    },
-                                    label = "tabTransition"
-                                ) { currentTab ->
-                                    when (currentTab) {
+                                // Swipe left/right between tabs; the pager
+                                // fling settles with the same spring language
+                                // as the rest of the app.
+                                HorizontalPager(
+                                    state = pagerState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    beyondViewportPageCount = 1
+                                ) { page ->
+                                    when (Tab.entries[page]) {
                                         Tab.ACCOUNTS -> AccountsScreen(
                                             slots = slots,
                                             workingIds = workingIds.toSet(),
@@ -425,6 +434,7 @@ fun MarkasApp(store: MarkasStore) {
 @Composable
 private fun MarkasBottomBar(
     tab: Tab,
+    pagePosition: Float,
     strings: Strings,
     onTabChange: (Tab) -> Unit
 ) {
@@ -461,10 +471,10 @@ private fun MarkasBottomBar(
                 .padding(6.dp)
         ) {
             val itemWidth = maxWidth / tabs.size
-            val pillOffset by animateDpAsState(
-                targetValue = itemWidth * tab.ordinal,
-                animationSpec = MarkasMotion.snappyDp,
-                label = "navPillOffset"
+            // Pill tracks the pager position, so it follows the finger
+            // during a swipe and settles with the page.
+            val pillOffset = itemWidth * pagePosition.coerceIn(
+                0f, (tabs.size - 1).toFloat()
             )
             // Traveling pill: white on dark, near-black on light, crossfading
             // with the theme so the selected shape never disappears.
