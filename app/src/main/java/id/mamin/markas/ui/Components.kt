@@ -356,7 +356,8 @@ fun GlassCard(
 }
 
 enum class MarkasIconKind {
-    PERSON, PULSE, GRID, GEAR, PLAY, CHAT, PERSON_PLUS, HASH, SWAP, BOX, LIST, USERS, GLOBE, BACK
+    PERSON, PULSE, GRID, GEAR, PLAY, CHAT, PERSON_PLUS, HASH, SWAP, BOX, LIST, USERS, GLOBE, BACK,
+    CHEVRON_UP, CHEVRON_DOWN
 }
 
 /**
@@ -544,6 +545,12 @@ fun MarkasIcon(
             }
             MarkasIconKind.BACK -> {
                 path(listOf(0.62f to 0.18f, 0.34f to 0.5f, 0.62f to 0.82f))
+            }
+            MarkasIconKind.CHEVRON_UP -> {
+                path(listOf(0.22f to 0.64f, 0.5f to 0.36f, 0.78f to 0.64f))
+            }
+            MarkasIconKind.CHEVRON_DOWN -> {
+                path(listOf(0.22f to 0.36f, 0.5f to 0.64f, 0.78f to 0.36f))
             }
         }
     }

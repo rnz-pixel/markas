@@ -238,36 +238,22 @@ fun AccountsScreen(
                             )
                         }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "▲",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (index > 0) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
-                            },
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable(enabled = index > 0) { onMoveSlot(slot, -1) }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        MoveSlotButton(
+                            kind = MarkasIconKind.CHEVRON_UP,
+                            enabled = index > 0,
+                            onClick = { onMoveSlot(slot, -1) }
                         )
-                        Text(
-                            text = "▼",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (index < slots.lastIndex) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
-                            },
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable(enabled = index < slots.lastIndex) {
-                                    onMoveSlot(slot, 1)
-                                }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        MoveSlotButton(
+                            kind = MarkasIconKind.CHEVRON_DOWN,
+                            enabled = index < slots.lastIndex,
+                            onClick = { onMoveSlot(slot, 1) }
                         )
                     }
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = strings.edit,
                         style = MaterialTheme.typography.labelMedium,
@@ -456,6 +442,46 @@ fun AccountsScreen(
                 ) { Text(strings.delete) }
             }
         }
+    }
+}
+
+/** Glass circle chevron for reordering a slot, dimmed at the list ends. */
+@Composable
+private fun MoveSlotButton(
+    kind: MarkasIconKind,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val dark = isDarkPalette()
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(26.dp)
+            .pressScale(interactionSource)
+            .clip(CircleShape)
+            .background(
+                if (dark) Color.White.copy(alpha = 0.07f)
+                else Color.White.copy(alpha = 0.72f)
+            )
+            .border(
+                1.dp,
+                if (dark) Color.White.copy(alpha = 0.16f)
+                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                CircleShape
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled
+            ) { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        MarkasIcon(
+            kind = kind,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                .copy(alpha = if (enabled) 1f else 0.25f),
+            size = 15.dp
+        )
     }
 }
 
