@@ -80,10 +80,7 @@ fun SettingsScreen(
         }
 
         item {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = MarkasMotion.morphSize)
@@ -148,11 +145,8 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        modifier = Modifier
+    GlassCard(
+                modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(animationSpec = MarkasMotion.morphSize)
     ) {

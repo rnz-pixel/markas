@@ -50,6 +50,7 @@ fun BroadcastScreen(
     slots: List<Slot>,
     drafts: List<BroadcastDraft>,
     strings: Strings,
+    onBack: () -> Unit,
     onCreateDrafts: (message: String, slotIds: List<String>) -> Unit,
     onOpenDraft: (BroadcastDraft) -> Unit,
     onMarkDone: (BroadcastDraft) -> Unit,
@@ -64,14 +65,16 @@ fun BroadcastScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            ScreenHeader(title = strings.tabBroadcast, subtitle = strings.broadcastSubtitle)
+            OverlayHeader(
+                title = strings.tabBroadcast.uppercase(),
+                subtitle = strings.broadcastSubtitle,
+                backLabel = strings.back,
+                onBack = onBack
+            )
         }
 
         item {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = MarkasMotion.morphSize)
@@ -169,10 +172,7 @@ fun BroadcastScreen(
 
         items(drafts, key = { it.id }) { draft ->
             val slot = slots.firstOrNull { it.id == draft.slotId }
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = MarkasMotion.morphSize)

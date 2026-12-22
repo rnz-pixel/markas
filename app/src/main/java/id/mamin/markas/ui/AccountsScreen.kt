@@ -6,9 +6,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,28 +20,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import id.mamin.markas.data.Slot
+import id.mamin.markas.data.SlotStatus
 import id.mamin.markas.data.status
 
 @Composable
@@ -50,148 +55,277 @@ fun AccountsScreen(
     onOpenSlot: (Slot) -> Unit,
     onAddSlot: (String) -> Unit,
     onRenameSlot: (Slot, String) -> Unit,
-    onDeleteSlot: (Slot) -> Unit
+    onDeleteSlot: (Slot) -> Unit,
+    onResetSlot: (Slot) -> Unit,
+    onOpenBroadcast: () -> Unit,
+    onOpenTeam: () -> Unit
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var editingSlot by remember { mutableStateOf<Slot?>(null) }
     var deletingSlot by remember { mutableStateOf<Slot?>(null) }
+    var resettingSlot by remember { mutableStateOf<Slot?>(null) }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showAddDialog = true },
-                containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = MaterialTheme.colorScheme.onSecondary
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 36.dp, bottom = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(text = "+  ${strings.addSlot}", fontWeight = FontWeight.Bold)
+                LogoChip(size = 68.dp)
+                Text(
+                    text = "MARKAS",
+                    style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 8.sp),
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 14.dp, start = 8.dp)
+                )
+                Text(
+                    text = strings.heroTagline,
+                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.5.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp, start = 3.dp)
+                )
+                Spacer(Modifier.height(24.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Broadcast: solid white pill, dark label.
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .clickable { onOpenBroadcast() }
+                            .padding(vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MarkasIcon(
+                            kind = MarkasIconKind.PLAY,
+                            tint = Color(0xFF140A1A),
+                            size = 18.dp
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = strings.tabBroadcast,
+                            color = Color(0xFF140A1A),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    // Team: glass outline pill.
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                            .clickable { onOpenTeam() }
+                            .padding(vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MarkasIcon(
+                            kind = MarkasIconKind.CHAT,
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            size = 19.dp
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = strings.team,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
             }
         }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Text(
-                    text = "Markas",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = strings.tagline,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-                Spacer(Modifier.height(16.dp))
-                ScreenHeader(title = strings.tabAccounts, subtitle = strings.accountsSubtitle)
-            }
 
-            item {
-                AnimatedVisibility(
-                    visible = slots.isEmpty(),
-                    enter = fadeIn(MarkasMotion.fade) + expandVertically(MarkasMotion.morphSize),
-                    exit = fadeOut(MarkasMotion.fadeFast) + shrinkVertically(MarkasMotion.morphSize)
-                ) {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(Modifier.padding(20.dp)) {
-                            Text(
-                                text = strings.emptySlotsTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = strings.emptySlotsBody,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 6.dp)
-                            )
-                        }
+        item {
+            AnimatedVisibility(
+                visible = slots.isEmpty(),
+                enter = fadeIn(MarkasMotion.fade) + expandVertically(MarkasMotion.morphSize),
+                exit = fadeOut(MarkasMotion.fadeFast) + shrinkVertically(MarkasMotion.morphSize)
+            ) {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(20.dp)) {
+                        Text(
+                            text = strings.emptySlotsTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = strings.emptySlotsBody,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
                     }
                 }
             }
+        }
 
-            items(slots, key = { it.id }) { slot ->
-                val interactionSource = remember { MutableInteractionSource() }
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
+        items(slots, key = { it.id }) { slot ->
+            val interactionSource = remember { MutableInteractionSource() }
+            val status = slot.status(workingIds)
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressScale(interactionSource)
+                    .animateContentSize(animationSpec = MarkasMotion.morphSize)
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pressScale(interactionSource)
-                        .animateContentSize(animationSpec = MarkasMotion.morphSize)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null
                         ) { onOpenSlot(slot) }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SlotAvatar(slot)
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = slot.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = if (slot.lastOpenedAt > 0L) {
+                    SlotAvatar(slot)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = slot.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 3.dp)
+                        ) {
+                            StatusDot(status)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = when (status) {
+                                    SlotStatus.WORKING -> strings.workingNow
+                                    SlotStatus.ACTIVE -> if (slot.lastOpenedAt > 0L) {
                                         String.format(
-                                            strings.lastOpened,
-                                            formatDateTime(slot.lastOpenedAt, language)
+                                            strings.activeLastOpened,
+                                            formatTime(slot.lastOpenedAt)
                                         )
                                     } else {
-                                        strings.neverOpened
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            StatusChip(slot.status(workingIds), strings)
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = strings.tapToOpen,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.weight(1f)
+                                        strings.statusActive
+                                    }
+                                    SlotStatus.NOT_LOGGED_IN -> strings.statusNotLoggedIn
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
                             )
-                            TextButton(onClick = { editingSlot = slot }) {
-                                Text(strings.edit)
-                            }
-                            TextButton(onClick = { deletingSlot = slot }) {
-                                Text(
-                                    text = strings.delete,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
                         }
                     }
+                    Text(
+                        text = strings.edit,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { editingSlot = slot }
+                            .padding(horizontal = 6.dp, vertical = 6.dp)
+                    )
+                    Text(
+                        text = "•",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = strings.reset,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFF472B6),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { resettingSlot = slot }
+                            .padding(horizontal = 6.dp, vertical = 6.dp)
+                    )
                 }
+            }
+        }
+
+        item {
+            val interactionSource = remember { MutableInteractionSource() }
+            GlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressScale(interactionSource)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null
+                        ) { showAddDialog = true }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.07f))
+                            .border(
+                                1.dp,
+                                Color.White.copy(alpha = 0.18f),
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        MarkasIcon(
+                            kind = MarkasIconKind.PERSON_PLUS,
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            size = 26.dp
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = strings.addAccount,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = strings.addAccountSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 3.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 18.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "MARKAS",
+                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 6.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.padding(start = 6.dp)
+                )
             }
         }
     }
 
     if (showAddDialog) {
         SlotNameDialog(
-            title = strings.addSlot,
+            title = strings.addAccount,
             initialName = "",
             strings = strings,
             onDismiss = { showAddDialog = false },
@@ -211,8 +345,42 @@ fun AccountsScreen(
             onConfirm = { name ->
                 editingSlot = null
                 onRenameSlot(slot, name)
+            },
+            onDelete = {
+                editingSlot = null
+                deletingSlot = slot
             }
         )
+    }
+
+    resettingSlot?.let { slot ->
+        AnimatedDialog(onDismiss = { resettingSlot = null }) {
+            Text(
+                text = strings.resetTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = String.format(strings.resetBody, slot.name),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 18.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = { resettingSlot = null }) { Text(strings.cancel) }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = {
+                        resettingSlot = null
+                        onResetSlot(slot)
+                    }
+                ) { Text(strings.reset) }
+            }
+        }
     }
 
     deletingSlot?.let { slot ->
@@ -252,7 +420,8 @@ private fun SlotNameDialog(
     initialName: String,
     strings: Strings,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (String) -> Unit,
+    onDelete: (() -> Unit)? = null
 ) {
     var name by remember { mutableStateOf(initialName) }
     AnimatedDialog(onDismiss = onDismiss) {
@@ -275,8 +444,17 @@ private fun SlotNameDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 18.dp),
-            horizontalArrangement = Arrangement.End
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            if (onDelete != null) {
+                TextButton(onClick = onDelete) {
+                    Text(
+                        text = strings.delete,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
             TextButton(onClick = onDismiss) { Text(strings.cancel) }
             Spacer(Modifier.width(8.dp))
             Button(

@@ -74,11 +74,8 @@ fun MonitorScreen(
                     value = totalOpens,
                     modifier = Modifier.weight(1f)
                 )
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    modifier = Modifier
+                GlassCard(
+                modifier = Modifier
                         .weight(1f)
                         .animateContentSize(animationSpec = MarkasMotion.morphSize)
                 ) {
@@ -119,10 +116,7 @@ fun MonitorScreen(
         }
 
         items(slots, key = { it.id }) { slot ->
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = MarkasMotion.morphSize)
@@ -172,11 +166,8 @@ private fun SummaryCard(label: String, value: Int, modifier: Modifier = Modifier
         animationSpec = MarkasMotion.snappyInt,
         label = "summaryValue"
     )
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        modifier = modifier.animateContentSize(animationSpec = MarkasMotion.morphSize)
+    GlassCard(
+                modifier = modifier.animateContentSize(animationSpec = MarkasMotion.morphSize)
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(

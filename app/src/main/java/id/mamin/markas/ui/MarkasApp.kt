@@ -20,6 +20,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -33,12 +34,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -65,7 +63,10 @@ import id.mamin.markas.data.WebProfiles
 import java.util.UUID
 import kotlinx.coroutines.launch
 
-private enum class Tab { ACCOUNTS, BROADCAST, MONITOR, SESSIONS, SETTINGS }
+private enum class Tab { ACCOUNTS, MONITOR, SESSIONS, SETTINGS }
+
+/** Full-screen destinations opened from the Accounts header pills. */
+private enum class Overlay { NONE, BROADCAST, TEAM }
 
 @Composable
 fun MarkasApp(store: MarkasStore) {
@@ -84,7 +85,9 @@ fun MarkasApp(store: MarkasStore) {
     }
 
     var tabOrdinal by rememberSaveable { mutableStateOf(Tab.ACCOUNTS.ordinal) }
-    val tab = Tab.entries[tabOrdinal]
+    val tab = Tab.entries[tabOrdinal.coerceIn(0, Tab.entries.lastIndex)]
+    var overlayOrdinal by rememberSaveable { mutableStateOf(Overlay.NONE.ordinal) }
+    val overlay = Overlay.entries[overlayOrdinal]
     var openSlotId by rememberSaveable { mutableStateOf<String?>(null) }
     val workingIds = remember { mutableStateListOf<String>() }
     val webViewCache = remember { mutableMapOf<String, WebView>() }
@@ -123,11 +126,19 @@ fun MarkasApp(store: MarkasStore) {
         openSlotId = slot.id
     }
 
+    fun closeSession(slot: Slot) {
+        destroyCachedWebView(slot.id)
+        WebProfiles.clearSlot(slot.id)
+        workingIds.remove(slot.id)
+        updateSlots { list ->
+            list.map {
+                if (it.id == slot.id) it.copy(sessionActive = false) else it
+            }
+        }
+    }
+
     MarkasTheme(darkTheme = darkTheme) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
+        MarkasBackground(modifier = Modifier.fillMaxSize()) {
             // Container morph between the tab UI and a slot's WebView screen.
             AnimatedContent(
                 targetState = openSlotId,
@@ -180,9 +191,9 @@ fun MarkasApp(store: MarkasStore) {
                     )
                 } else {
                     Scaffold(
-                        containerColor = MaterialTheme.colorScheme.background,
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         bottomBar = {
-                            MarkasBottomBar(
+                            if (overlay == Overlay.NONE) MarkasBottomBar(
                                 tab = tab,
                                 strings = strings,
                                 onTabChange = { tabOrdinal = it.ordinal }
@@ -201,67 +212,28 @@ fun MarkasApp(store: MarkasStore) {
                                 label = "languageCrossfade"
                             ) { language ->
                                 val s = stringsFor(language)
-                                // Direction-aware tab transition.
                                 AnimatedContent(
-                                    targetState = tab,
+                                    targetState = overlay,
                                     transitionSpec = {
-                                        val forward = targetState.ordinal > initialState.ordinal
-                                        val direction = if (forward) 1 else -1
-                                        (slideInHorizontally(MarkasMotion.snappyOffset) {
-                                            direction * it / 5
-                                        } + fadeIn(MarkasMotion.fade)).togetherWith(
-                                            slideOutHorizontally(MarkasMotion.snappyOffset) {
-                                                -direction * it / 5
-                                            } + fadeOut(MarkasMotion.fadeFast)
-                                        )
+                                        if (targetState != Overlay.NONE) {
+                                            (slideInVertically(MarkasMotion.snappyOffset) { it / 10 } +
+                                                fadeIn(MarkasMotion.fade))
+                                                .togetherWith(fadeOut(MarkasMotion.fadeFast))
+                                        } else {
+                                            fadeIn(MarkasMotion.fade).togetherWith(
+                                                slideOutVertically(MarkasMotion.snappyOffset) { it / 10 } +
+                                                    fadeOut(MarkasMotion.fadeFast)
+                                            )
+                                        }
                                     },
-                                    label = "tabTransition"
-                                ) { currentTab ->
-                                    when (currentTab) {
-                                        Tab.ACCOUNTS -> AccountsScreen(
-                                            slots = slots,
-                                            workingIds = workingIds.toSet(),
-                                            strings = s,
-                                            language = language,
-                                            onOpenSlot = { openSlot(it) },
-                                            onAddSlot = { name ->
-                                                updateSlots { list ->
-                                                    list + Slot(
-                                                        id = UUID.randomUUID().toString(),
-                                                        name = name,
-                                                        colorIndex = list.size,
-                                                        createdAt = System.currentTimeMillis()
-                                                    )
-                                                }
-                                            },
-                                            onRenameSlot = { slot, name ->
-                                                updateSlots { list ->
-                                                    list.map {
-                                                        if (it.id == slot.id) {
-                                                            it.copy(name = name)
-                                                        } else {
-                                                            it
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            onDeleteSlot = { slot ->
-                                                destroyCachedWebView(slot.id)
-                                                WebProfiles.clearSlot(slot.id)
-                                                workingIds.remove(slot.id)
-                                                updateSlots { list ->
-                                                    list.filter { it.id != slot.id }
-                                                }
-                                                updateDrafts { list ->
-                                                    list.filter { it.slotId != slot.id }
-                                                }
-                                            }
-                                        )
-
-                                        Tab.BROADCAST -> BroadcastScreen(
+                                    label = "overlayTransition"
+                                ) { currentOverlay ->
+                                    when (currentOverlay) {
+                                        Overlay.BROADCAST -> BroadcastScreen(
                                             slots = slots,
                                             drafts = drafts,
                                             strings = s,
+                                            onBack = { overlayOrdinal = Overlay.NONE.ordinal },
                                             onCreateDrafts = { message, slotIds ->
                                                 val now = System.currentTimeMillis()
                                                 updateDrafts { list ->
@@ -325,6 +297,74 @@ fun MarkasApp(store: MarkasStore) {
                                                 }
                                             }
                                         )
+                                        Overlay.TEAM -> TeamScreen(
+                                            strings = s,
+                                            onBack = { overlayOrdinal = Overlay.NONE.ordinal }
+                                        )
+                                        Overlay.NONE -> {
+                                // Direction-aware tab transition.
+                                AnimatedContent(
+                                    targetState = tab,
+                                    transitionSpec = {
+                                        val forward = targetState.ordinal > initialState.ordinal
+                                        val direction = if (forward) 1 else -1
+                                        (slideInHorizontally(MarkasMotion.snappyOffset) {
+                                            direction * it / 5
+                                        } + fadeIn(MarkasMotion.fade)).togetherWith(
+                                            slideOutHorizontally(MarkasMotion.snappyOffset) {
+                                                -direction * it / 5
+                                            } + fadeOut(MarkasMotion.fadeFast)
+                                        )
+                                    },
+                                    label = "tabTransition"
+                                ) { currentTab ->
+                                    when (currentTab) {
+                                        Tab.ACCOUNTS -> AccountsScreen(
+                                            slots = slots,
+                                            workingIds = workingIds.toSet(),
+                                            strings = s,
+                                            language = language,
+                                            onOpenSlot = { openSlot(it) },
+                                            onAddSlot = { name ->
+                                                updateSlots { list ->
+                                                    list + Slot(
+                                                        id = UUID.randomUUID().toString(),
+                                                        name = name,
+                                                        colorIndex = list.size,
+                                                        createdAt = System.currentTimeMillis()
+                                                    )
+                                                }
+                                            },
+                                            onRenameSlot = { slot, name ->
+                                                updateSlots { list ->
+                                                    list.map {
+                                                        if (it.id == slot.id) {
+                                                            it.copy(name = name)
+                                                        } else {
+                                                            it
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            onDeleteSlot = { slot ->
+                                                destroyCachedWebView(slot.id)
+                                                WebProfiles.clearSlot(slot.id)
+                                                workingIds.remove(slot.id)
+                                                updateSlots { list ->
+                                                    list.filter { it.id != slot.id }
+                                                }
+                                                updateDrafts { list ->
+                                                    list.filter { it.slotId != slot.id }
+                                                }
+                                            },
+                                            onResetSlot = { slot -> closeSession(slot) },
+                                            onOpenBroadcast = {
+                                                overlayOrdinal = Overlay.BROADCAST.ordinal
+                                            },
+                                            onOpenTeam = {
+                                                overlayOrdinal = Overlay.TEAM.ordinal
+                                            }
+                                        )
 
                                         Tab.MONITOR -> MonitorScreen(
                                             slots = slots,
@@ -347,20 +387,7 @@ fun MarkasApp(store: MarkasStore) {
                                                 }
                                             },
                                             onOpenSlot = { openSlot(it) },
-                                            onCloseSession = { slot ->
-                                                destroyCachedWebView(slot.id)
-                                                WebProfiles.clearSlot(slot.id)
-                                                workingIds.remove(slot.id)
-                                                updateSlots { list ->
-                                                    list.map {
-                                                        if (it.id == slot.id) {
-                                                            it.copy(sessionActive = false)
-                                                        } else {
-                                                            it
-                                                        }
-                                                    }
-                                                }
-                                            }
+                                            onCloseSession = { slot -> closeSession(slot) }
                                         )
 
                                         Tab.SETTINGS -> SettingsScreen(
@@ -370,6 +397,9 @@ fun MarkasApp(store: MarkasStore) {
                                                 scope.launch { store.saveSettings(updated) }
                                             }
                                         )
+                                    }
+                                }
+                                        }
                                     }
                                 }
                             }
@@ -382,8 +412,9 @@ fun MarkasApp(store: MarkasStore) {
 }
 
 /**
- * Bottom bar with one morphing pill that slides and settles between tabs.
- * The pill is a single element that travels, not five that blink.
+ * Floating glass pill bar. One solid white pill slides and settles between
+ * the four tabs; the selected tab shows dark icon + label on the pill,
+ * the rest stay quiet line icons with grey labels.
  */
 @Composable
 private fun MarkasBottomBar(
@@ -392,23 +423,32 @@ private fun MarkasBottomBar(
     onTabChange: (Tab) -> Unit
 ) {
     val tabs = listOf(
-        Tab.ACCOUNTS to strings.tabAccounts,
-        Tab.BROADCAST to strings.tabBroadcast,
-        Tab.MONITOR to strings.tabMonitor,
-        Tab.SESSIONS to strings.tabSessions,
-        Tab.SETTINGS to strings.tabSettings
+        Triple(Tab.ACCOUNTS, strings.tabAccounts, MarkasIconKind.PERSON),
+        Triple(Tab.MONITOR, strings.tabMonitor, MarkasIconKind.PULSE),
+        Triple(Tab.SESSIONS, strings.tabSessions, MarkasIconKind.GRID),
+        Triple(Tab.SETTINGS, strings.tabSettings, MarkasIconKind.GEAR)
     )
-    Column(
+    val dark = isDarkPalette()
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(68.dp)
-                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .height(64.dp)
+                .clip(RoundedCornerShape(32.dp))
+                .background(
+                    if (dark) androidx.compose.ui.graphics.Color(0xFF140A1A).copy(alpha = 0.82f)
+                    else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.88f)
+                )
+                .border(
+                    1.dp,
+                    androidx.compose.ui.graphics.Color.White.copy(alpha = if (dark) 0.16f else 0.5f),
+                    RoundedCornerShape(32.dp)
+                )
+                .padding(6.dp)
         ) {
             val itemWidth = maxWidth / tabs.size
             val pillOffset by animateDpAsState(
@@ -416,66 +456,51 @@ private fun MarkasBottomBar(
                 animationSpec = MarkasMotion.snappyDp,
                 label = "navPillOffset"
             )
-            // Traveling pill indicator.
+            // Traveling white pill.
             Box(
                 modifier = Modifier
                     .offset(x = pillOffset)
                     .width(itemWidth)
                     .height(52.dp)
                     .clip(RoundedCornerShape(26.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .background(androidx.compose.ui.graphics.Color.White)
             )
             Row(modifier = Modifier.fillMaxSize()) {
-                for ((itemTab, label) in tabs) {
+                for ((itemTab, label, icon) in tabs) {
                     val selected = itemTab == tab
                     val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.15f else 1f,
+                        targetValue = if (selected) 1.12f else 1f,
                         animationSpec = MarkasMotion.pop,
                         label = "navIconScale"
                     )
+                    val tint = if (selected) {
+                        androidx.compose.ui.graphics.Color(0xFF140A1A)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
                     Column(
                         modifier = Modifier
                             .width(itemWidth)
                             .height(52.dp)
                             .clip(RoundedCornerShape(26.dp))
                             .clickable { onTabChange(itemTab) },
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 5.dp)
-                                .size(26.dp)
-                                .graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                }
-                                .clip(CircleShape)
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label.first().toString(),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
+                        MarkasIcon(
+                            kind = icon,
+                            tint = tint,
+                            size = 21.dp,
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                            }
+                        )
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            color = tint,
                             maxLines = 1,
                             modifier = Modifier.padding(top = 2.dp)
                         )

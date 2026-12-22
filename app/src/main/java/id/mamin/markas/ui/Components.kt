@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -34,11 +37,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import id.mamin.markas.data.Slot
 import id.mamin.markas.data.SlotStatus
@@ -161,8 +175,8 @@ fun SelectChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 fun ScreenHeader(title: String, subtitle: String) {
     Text(
-        text = title,
-        style = MaterialTheme.typography.headlineMedium,
+        text = title.uppercase(),
+        style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = 3.sp),
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground
     )
@@ -239,3 +253,336 @@ fun AnimatedDialog(
         }
     }
 }
+
+/** True when the active palette is the dark one, so glass/gradient adapt. */
+@Composable
+fun isDarkPalette(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+/**
+ * Signature Markas backdrop: deep purple at the top, black through the
+ * middle, and a soft magenta glow rising from the bottom edge.
+ * Static brushes only, nothing animates per frame.
+ */
+@Composable
+fun MarkasBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val dark = isDarkPalette()
+    val base = if (dark) {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0f to Color(0xFF2A0A4A),
+                0.38f to Color(0xFF0B0512),
+                0.72f to Color(0xFF070408),
+                1f to Color(0xFF1C0516)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0f to Color(0xFFEDE9FE),
+                0.45f to Color(0xFFFBF5FA),
+                1f to Color(0xFFFCE7F3)
+            )
+        )
+    }
+    val glow = if (dark) Color(0xFFDB2777).copy(alpha = 0.34f)
+    else Color(0xFFEC4899).copy(alpha = 0.16f)
+    Box(modifier = modifier.fillMaxSize().background(base)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(glow, Color.Transparent),
+                            center = Offset(size.width / 2f, size.height * 1.08f),
+                            radius = size.width * 1.15f
+                        )
+                    )
+                }
+        )
+        content()
+    }
+}
+
+/** Glass surface: translucent dark fill, hairline light border, big radius. */
+@Composable
+fun GlassCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    val dark = isDarkPalette()
+    val shape = RoundedCornerShape(20.dp)
+    val fill = if (dark) Color.White.copy(alpha = 0.055f)
+    else Color.White.copy(alpha = 0.72f)
+    val borderColor = if (dark) Color.White.copy(alpha = 0.14f)
+    else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    var boxModifier = modifier
+        .clip(shape)
+        .background(fill)
+        .border(1.dp, borderColor, shape)
+    if (onClick != null) {
+        boxModifier = boxModifier.clickable { onClick() }
+    }
+    Box(modifier = boxModifier) {
+        content()
+    }
+}
+
+/** The M logo chip: rounded square on the purple-pink gradient. */
+@Composable
+fun LogoChip(size: Dp = 64.dp) {
+    val shape = RoundedCornerShape(size / 3.2f)
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF7C3AED),
+                        Color(0xFFDB2777),
+                        Color(0xFF1A0512)
+                    )
+                )
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.22f), shape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "M",
+            color = Color(0xFFFDF4FF),
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Black
+        )
+    }
+}
+
+enum class MarkasIconKind {
+    PERSON, PULSE, GRID, GEAR, PLAY, CHAT, PERSON_PLUS, HASH, SWAP, BOX, LIST, USERS, GLOBE, BACK
+}
+
+/**
+ * Hand-drawn line icons (no material-icons dependency). One consistent
+ * stroke weight and round caps across the whole set.
+ */
+@Composable
+fun MarkasIcon(
+    kind: MarkasIconKind,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = Stroke(
+            width = w * 0.085f,
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+            drawLine(tint, Offset(x1 * w, y1 * h), Offset(x2 * w, y2 * h), stroke.width, StrokeCap.Round)
+        }
+        fun path(points: List<Pair<Float, Float>>, close: Boolean = false) {
+            val p = Path()
+            points.forEachIndexed { index, (x, y) ->
+                if (index == 0) p.moveTo(x * w, y * h) else p.lineTo(x * w, y * h)
+            }
+            if (close) p.close()
+            drawPath(p, tint, style = stroke)
+        }
+        when (kind) {
+            MarkasIconKind.PERSON -> {
+                drawCircle(tint, radius = w * 0.17f, center = Offset(0.5f * w, 0.34f * h), style = stroke)
+                drawArc(
+                    color = tint,
+                    startAngle = 200f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = Offset(0.18f * w, 0.52f * h),
+                    size = Size(0.64f * w, 0.64f * h),
+                    style = stroke
+                )
+            }
+            MarkasIconKind.PERSON_PLUS -> {
+                drawCircle(tint, radius = w * 0.15f, center = Offset(0.42f * w, 0.34f * h), style = stroke)
+                drawArc(
+                    color = tint,
+                    startAngle = 200f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = Offset(0.10f * w, 0.52f * h),
+                    size = Size(0.64f * w, 0.64f * h),
+                    style = stroke
+                )
+                line(0.80f, 0.62f, 0.80f, 0.92f)
+                line(0.65f, 0.77f, 0.95f, 0.77f)
+            }
+            MarkasIconKind.PULSE -> {
+                path(
+                    listOf(
+                        0.06f to 0.55f, 0.30f to 0.55f, 0.42f to 0.28f,
+                        0.56f to 0.78f, 0.66f to 0.55f, 0.94f to 0.55f
+                    )
+                )
+            }
+            MarkasIconKind.GRID -> {
+                for (row in 0..1) {
+                    for (col in 0..1) {
+                        drawRoundRect(
+                            color = tint,
+                            topLeft = Offset((0.14f + col * 0.40f) * w, (0.14f + row * 0.40f) * h),
+                            size = Size(0.32f * w, 0.32f * h),
+                            cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
+                            style = stroke
+                        )
+                    }
+                }
+            }
+            MarkasIconKind.GEAR -> {
+                drawCircle(tint, radius = w * 0.16f, center = Offset(0.5f * w, 0.5f * h), style = stroke)
+                for (i in 0 until 8) {
+                    val angle = Math.toRadians((i * 45).toDouble())
+                    val inner = 0.30f
+                    val outer = 0.42f
+                    line(
+                        0.5f + inner * kotlin.math.cos(angle).toFloat(),
+                        0.5f + inner * kotlin.math.sin(angle).toFloat(),
+                        0.5f + outer * kotlin.math.cos(angle).toFloat(),
+                        0.5f + outer * kotlin.math.sin(angle).toFloat()
+                    )
+                }
+            }
+            MarkasIconKind.PLAY -> {
+                val p = Path()
+                p.moveTo(0.34f * w, 0.22f * h)
+                p.lineTo(0.80f * w, 0.5f * h)
+                p.lineTo(0.34f * w, 0.78f * h)
+                p.close()
+                drawPath(p, tint)
+            }
+            MarkasIconKind.CHAT -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(0.12f * w, 0.16f * h),
+                    size = Size(0.76f * w, 0.56f * h),
+                    cornerRadius = CornerRadius(w * 0.14f, w * 0.14f),
+                    style = stroke
+                )
+                path(listOf(0.30f to 0.72f, 0.30f to 0.90f, 0.52f to 0.72f))
+            }
+            MarkasIconKind.HASH -> {
+                line(0.38f, 0.14f, 0.30f, 0.86f)
+                line(0.70f, 0.14f, 0.62f, 0.86f)
+                line(0.16f, 0.38f, 0.86f, 0.38f)
+                line(0.14f, 0.64f, 0.84f, 0.64f)
+            }
+            MarkasIconKind.SWAP -> {
+                path(listOf(0.18f to 0.36f, 0.78f to 0.36f))
+                path(listOf(0.62f to 0.20f, 0.80f to 0.36f, 0.62f to 0.52f))
+                path(listOf(0.82f to 0.68f, 0.22f to 0.68f))
+                path(listOf(0.38f to 0.52f, 0.20f to 0.68f, 0.38f to 0.84f))
+            }
+            MarkasIconKind.BOX -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(0.14f * w, 0.14f * h),
+                    size = Size(0.72f * w, 0.72f * h),
+                    cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+                    style = stroke
+                )
+                line(0.14f, 0.38f, 0.86f, 0.38f)
+                line(0.38f, 0.58f, 0.62f, 0.58f)
+            }
+            MarkasIconKind.LIST -> {
+                for (i in 0..2) {
+                    val y = 0.26f + i * 0.24f
+                    drawCircle(tint, radius = w * 0.045f, center = Offset(0.20f * w, y * h))
+                    line(0.36f, y, 0.86f, y)
+                }
+            }
+            MarkasIconKind.USERS -> {
+                drawCircle(tint, radius = w * 0.14f, center = Offset(0.38f * w, 0.36f * h), style = stroke)
+                drawArc(
+                    color = tint,
+                    startAngle = 200f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = Offset(0.08f * w, 0.54f * h),
+                    size = Size(0.60f * w, 0.60f * h),
+                    style = stroke
+                )
+                drawArc(
+                    color = tint,
+                    startAngle = 250f,
+                    sweepAngle = 110f,
+                    useCenter = false,
+                    topLeft = Offset(0.52f * w, 0.20f * h),
+                    size = Size(0.34f * w, 0.34f * h),
+                    style = stroke
+                )
+                drawArc(
+                    color = tint,
+                    startAngle = 230f,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    topLeft = Offset(0.56f * w, 0.54f * h),
+                    size = Size(0.52f * w, 0.52f * h),
+                    style = stroke
+                )
+            }
+            MarkasIconKind.GLOBE -> {
+                drawCircle(tint, radius = w * 0.38f, center = Offset(0.5f * w, 0.5f * h), style = stroke)
+                drawArc(
+                    color = tint,
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = Offset(0.32f * w, 0.12f * h),
+                    size = Size(0.36f * w, 0.76f * h),
+                    style = stroke
+                )
+                line(0.12f, 0.5f, 0.88f, 0.5f)
+            }
+            MarkasIconKind.BACK -> {
+                path(listOf(0.62f to 0.18f, 0.34f to 0.5f, 0.62f to 0.82f))
+            }
+        }
+    }
+}
+
+/** Small status dot, pulsing only while the slot is genuinely working. */
+@Composable
+fun StatusDot(status: SlotStatus, size: Dp = 8.dp) {
+    val dotColor = when (status) {
+        SlotStatus.WORKING -> Color(0xFFEC4899)
+        SlotStatus.ACTIVE -> Color(0xFF34D399)
+        SlotStatus.NOT_LOGGED_IN -> MaterialTheme.colorScheme.outline
+    }
+    val dotAlpha = if (status == SlotStatus.WORKING) {
+        val transition = rememberInfiniteTransition(label = "workingPulse")
+        val alpha by transition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 650),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "workingDotAlpha"
+        )
+        alpha
+    } else {
+        1f
+    }
+    Box(
+        modifier = Modifier
+            .size(size)
+            .graphicsLayer { alpha = dotAlpha }
+            .clip(CircleShape)
+            .background(dotColor)
+    )
+}
+
+fun formatTime(epochMs: Long): String =
+    SimpleDateFormat("HH:mm", Locale.US).format(Date(epochMs))

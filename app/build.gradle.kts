@@ -12,8 +12,8 @@ android {
         applicationId = "id.mamin.markas"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     // 32-bit (armeabi-v7a) and 64-bit (arm64-v8a) split APKs, plus universal.

@@ -85,10 +85,7 @@ fun SessionsScreen(
         }
 
         item {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = MarkasMotion.morphSize)
@@ -122,11 +119,8 @@ fun SessionsScreen(
                 enter = fadeIn(MarkasMotion.fade) + expandVertically(MarkasMotion.morphSize),
                 exit = fadeOut(MarkasMotion.fadeFast) + shrinkVertically(MarkasMotion.morphSize)
             ) {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                GlassCard(
+                modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(20.dp)) {
                         Text(
@@ -146,10 +140,7 @@ fun SessionsScreen(
         }
 
         items(activeSlots, key = { it.id }) { slot ->
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
+            GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(animationSpec = MarkasMotion.morphSize)
