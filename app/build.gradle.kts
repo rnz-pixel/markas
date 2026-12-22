@@ -16,11 +16,14 @@ android {
         versionName = "0.3.0"
 
         // Team backend (Supabase). The publishable key is public client
-        // configuration, injected at build time so no key lives in the repo.
+        // configuration designed to ship in the app, with row level security
+        // protecting every table. Env vars override both values at build time.
         // Never put a service_role or secret key here.
         val supabaseUrl = System.getenv("SUPABASE_URL")?.takeIf { it.isNotBlank() }
             ?: "https://wwsrdagtqiqqwfbyhyxp.supabase.co"
-        val supabasePublishableKey = System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""
+        val supabasePublishableKey = System.getenv("SUPABASE_PUBLISHABLE_KEY")
+            ?.takeIf { it.isNotBlank() }
+            ?: "sb_publishable_COjI4s5FwXFcMtscow6cSQ_PATjqxiJ"
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField(
             "String",

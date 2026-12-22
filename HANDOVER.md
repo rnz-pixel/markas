@@ -26,19 +26,23 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - Publishable key diambil dari dashboard Supabase Settings > API Keys
   (key publik untuk ditanam di aplikasi). JANGAN pernah memakai
   service_role/secret key di aplikasi.
-- Batch 1 fitur Tim selesai di kode (belum terverifikasi build/live, lihat
-  catatan verifikasi): klien REST Supabase ringan (GoTrue + PostgREST,
-  HttpURLConnection, tanpa SDK berat) di data/SupabaseClient.kt dan
-  data/TeamRepository.kt, sesi persisten di DataStore dengan refresh token,
-  layar Tim berisi auth email/password + nama tampilan, profil, daftar tim
-  saya, buat tim, gabung pakai ID tim, daftar anggota, salin ID tim, keluar.
-  Konfigurasi dari env build: SUPABASE_URL (default project di atas) dan
-  SUPABASE_PUBLISHABLE_KEY (default kosong, layar Tim menampilkan status
-  belum terhubung secara jujur) via BuildConfig di app/build.gradle.kts.
+- Batch 1 fitur Tim selesai dan terverifikasi build di GitHub Actions
+  (run 35, sukses, artifact APK ter-upload): klien REST Supabase ringan
+  (GoTrue + PostgREST, HttpURLConnection, tanpa SDK berat) di
+  data/SupabaseClient.kt dan data/TeamRepository.kt, sesi persisten di
+  DataStore dengan refresh token, layar Tim berisi auth email/password +
+  nama tampilan, profil, daftar tim saya, buat tim, gabung pakai ID tim,
+  daftar anggota, salin ID tim, keluar. Publishable key sudah tertanam
+  sebagai default BuildConfig di app/build.gradle.kts (key publik, RLS yang
+  melindungi data) dan bisa dioverride lewat env SUPABASE_URL /
+  SUPABASE_PUBLISHABLE_KEY. Skema live terverifikasi 2026-12-23 lewat
+  Management API: 7 tabel public ada, RLS aktif di semuanya, project
+  ACTIVE_HEALTHY di ap-southeast-1. Uji live auth dari aplikasi menyusul.
 
 ## Yang belum dikerjakan (prioritas)
-1. Isi SUPABASE_PUBLISHABLE_KEY saat build (lokal/CI) lalu verifikasi live
-   Batch 1. Lanjut Batch 2: ruangan divisi + chat pesan (realtime/polling).
+1. Verifikasi live Batch 1 dari aplikasi (daftar, masuk, buat tim, gabung
+   dari akun kedua). Lanjut Batch 2: ruangan divisi + chat pesan
+   (realtime/polling).
    Batch 3: stok konten + daftar/transfer skill. Ruangan, chat, stok, dan
    skill masih berlabel "Segera hadir" di layar Tim.
 2. Poles UI dari feedback pengguna:
