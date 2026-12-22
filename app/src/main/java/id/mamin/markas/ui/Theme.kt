@@ -56,50 +56,50 @@ object MarkasMotion {
     val themeFade: FiniteAnimationSpec<Color> = tween(durationMillis = 350)
 }
 
-// Markas identity: deep emerald fortress + gold windows, matching the logo.
-private val Emerald = Color(0xFF0B6B4F)
-private val EmeraldBright = Color(0xFF2FBF8F)
-private val Gold = Color(0xFFE3B341)
-private val GoldDeep = Color(0xFF9A7414)
+// Markas identity: purple-pink-black gradient with a white-pink M, matching the logo.
+private val Violet = Color(0xFF7C3AED)
+private val VioletBright = Color(0xFFA78BFA)
+private val Pink = Color(0xFFEC4899)
+private val PinkSoft = Color(0xFFF9A8D4)
 
 private val DarkColors = darkColorScheme(
-    primary = EmeraldBright,
-    onPrimary = Color(0xFF04241A),
-    primaryContainer = Color(0xFF0E4A37),
-    onPrimaryContainer = Color(0xFFB9F0DA),
-    secondary = Gold,
-    onSecondary = Color(0xFF33260A),
-    secondaryContainer = Color(0xFF4A3A12),
-    onSecondaryContainer = Color(0xFFF6DFAC),
-    background = Color(0xFF071410),
-    onBackground = Color(0xFFE8F2EC),
-    surface = Color(0xFF0E211B),
-    onSurface = Color(0xFFE8F2EC),
-    surfaceVariant = Color(0xFF16302A),
-    onSurfaceVariant = Color(0xFFB7CCC2),
-    outline = Color(0xFF2C4A40),
-    outlineVariant = Color(0xFF1E382F),
+    primary = Pink,
+    onPrimary = Color(0xFF2A0A1A),
+    primaryContainer = Color(0xFF4A1030),
+    onPrimaryContainer = Color(0xFFFBCFE8),
+    secondary = VioletBright,
+    onSecondary = Color(0xFF1E0A3D),
+    secondaryContainer = Color(0xFF2E1065),
+    onSecondaryContainer = Color(0xFFDDD6FE),
+    background = Color(0xFF070408),
+    onBackground = Color(0xFFF5EEF7),
+    surface = Color(0xFF140A1A),
+    onSurface = Color(0xFFF5EEF7),
+    surfaceVariant = Color(0xFF241430),
+    onSurfaceVariant = Color(0xFFCDB8DC),
+    outline = Color(0xFF4A2E5C),
+    outlineVariant = Color(0xFF331E42),
     error = Color(0xFFF2B8B5),
     onError = Color(0xFF601410)
 )
 
 private val LightColors = lightColorScheme(
-    primary = Emerald,
+    primary = Color(0xFFDB2777),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFB9F0DA),
-    onPrimaryContainer = Color(0xFF04241A),
-    secondary = GoldDeep,
+    primaryContainer = Color(0xFFFBCFE8),
+    onPrimaryContainer = Color(0xFF3D0A24),
+    secondary = Violet,
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFF6DFAC),
-    onSecondaryContainer = Color(0xFF33260A),
-    background = Color(0xFFF2F6F1),
-    onBackground = Color(0xFF122019),
+    secondaryContainer = Color(0xFFEDE9FE),
+    onSecondaryContainer = Color(0xFF2E1065),
+    background = Color(0xFFFBF5FA),
+    onBackground = Color(0xFF1D0F24),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF122019),
-    surfaceVariant = Color(0xFFDDEAE2),
-    onSurfaceVariant = Color(0xFF3E554B),
-    outline = Color(0xFF7E978B),
-    outlineVariant = Color(0xFFC2D4CA),
+    onSurface = Color(0xFF1D0F24),
+    surfaceVariant = Color(0xFFF3E4F5),
+    onSurfaceVariant = Color(0xFF5B4266),
+    outline = Color(0xFF9A7BA8),
+    outlineVariant = Color(0xFFDECBE8),
     error = Color(0xFFBA1A1A),
     onError = Color(0xFFFFFFFF)
 )
