@@ -31,26 +31,10 @@ jobs:
       - name: Decode release keystore (if configured)
         env:
           MARKAS_KEYSTORE_BASE64: ${{ secrets.MARKAS_KEYSTORE_BASE64 }}
-          # Chunked fallback: long pastes into the secret form proved
-          # unreliable, so the value may arrive as four ordered chunks.
-          MARKAS_KEYSTORE_BASE64_1: ${{ secrets.MARKAS_KEYSTORE_BASE64_1 }}
-          MARKAS_KEYSTORE_BASE64_2: ${{ secrets.MARKAS_KEYSTORE_BASE64_2 }}
-          MARKAS_KEYSTORE_BASE64_3: ${{ secrets.MARKAS_KEYSTORE_BASE64_3 }}
-          MARKAS_KEYSTORE_BASE64_4: ${{ secrets.MARKAS_KEYSTORE_BASE64_4 }}
         run: |
-          if [ -n "$MARKAS_KEYSTORE_BASE64_1" ]; then
-            MARKAS_KEYSTORE_BASE64="$MARKAS_KEYSTORE_BASE64_1$MARKAS_KEYSTORE_BASE64_2$MARKAS_KEYSTORE_BASE64_3$MARKAS_KEYSTORE_BASE64_4"
-          fi
-          # Lengths only, never values: diagnoses truncated pastes.
-          echo "keystore base64 length: ${#MARKAS_KEYSTORE_BASE64} (chunks: ${#MARKAS_KEYSTORE_BASE64_1}/${#MARKAS_KEYSTORE_BASE64_2}/${#MARKAS_KEYSTORE_BASE64_3}/${#MARKAS_KEYSTORE_BASE64_4})"
           if [ -n "$MARKAS_KEYSTORE_BASE64" ]; then
-            # Tolerate pasted-secret damage: drop non-base64 characters and
-            # restore trailing padding (the secret form ate the final '=').
-            clean="$(printf '%s' "$MARKAS_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=')"
-            while [ $(( ${#clean} % 4 )) -ne 0 ]; do clean="${clean}="; done
-            printf '%s' "$clean" | base64 -d > "$RUNNER_TEMP/markas.keystore"
+            printf '%s' "$MARKAS_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/markas.keystore"
             test -s "$RUNNER_TEMP/markas.keystore"
-            sha256sum "$RUNNER_TEMP/markas.keystore"
             echo "MARKAS_KEYSTORE_PATH=$RUNNER_TEMP/markas.keystore" >> "$GITHUB_ENV"
             echo "Release signing keystore decoded."
           else
