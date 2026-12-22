@@ -44,8 +44,11 @@ jobs:
           # Lengths only, never values: diagnoses truncated pastes.
           echo "keystore base64 length: ${#MARKAS_KEYSTORE_BASE64} (chunks: ${#MARKAS_KEYSTORE_BASE64_1}/${#MARKAS_KEYSTORE_BASE64_2}/${#MARKAS_KEYSTORE_BASE64_3}/${#MARKAS_KEYSTORE_BASE64_4})"
           if [ -n "$MARKAS_KEYSTORE_BASE64" ]; then
-            # Tolerate line wrapping / stray whitespace from a pasted secret.
-            printf '%s' "$MARKAS_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/markas.keystore"
+            # Tolerate pasted-secret damage: drop non-base64 characters and
+            # restore trailing padding (the secret form ate the final '=').
+            clean="$(printf '%s' "$MARKAS_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=')"
+            while [ $(( ${#clean} % 4 )) -ne 0 ]; do clean="${clean}="; done
+            printf '%s' "$clean" | base64 -d > "$RUNNER_TEMP/markas.keystore"
             test -s "$RUNNER_TEMP/markas.keystore"
             echo "MARKAS_KEYSTORE_PATH=$RUNNER_TEMP/markas.keystore" >> "$GITHUB_ENV"
             echo "Release signing keystore decoded."
