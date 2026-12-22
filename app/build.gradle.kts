@@ -14,6 +14,19 @@ android {
         targetSdk = 35
         versionCode = 3
         versionName = "0.3.0"
+
+        // Team backend (Supabase). The publishable key is public client
+        // configuration, injected at build time so no key lives in the repo.
+        // Never put a service_role or secret key here.
+        val supabaseUrl = System.getenv("SUPABASE_URL")?.takeIf { it.isNotBlank() }
+            ?: "https://wwsrdagtqiqqwfbyhyxp.supabase.co"
+        val supabasePublishableKey = System.getenv("SUPABASE_PUBLISHABLE_KEY") ?: ""
+        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+        buildConfigField(
+            "String",
+            "SUPABASE_PUBLISHABLE_KEY",
+            "\"$supabasePublishableKey\""
+        )
     }
 
     // 32-bit (armeabi-v7a) and 64-bit (arm64-v8a) split APKs, plus universal.
@@ -61,6 +74,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {

@@ -26,11 +26,21 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - Publishable key diambil dari dashboard Supabase Settings > API Keys
   (key publik untuk ditanam di aplikasi). JANGAN pernah memakai
   service_role/secret key di aplikasi.
+- Batch 1 fitur Tim selesai di kode (belum terverifikasi build/live, lihat
+  catatan verifikasi): klien REST Supabase ringan (GoTrue + PostgREST,
+  HttpURLConnection, tanpa SDK berat) di data/SupabaseClient.kt dan
+  data/TeamRepository.kt, sesi persisten di DataStore dengan refresh token,
+  layar Tim berisi auth email/password + nama tampilan, profil, daftar tim
+  saya, buat tim, gabung pakai ID tim, daftar anggota, salin ID tim, keluar.
+  Konfigurasi dari env build: SUPABASE_URL (default project di atas) dan
+  SUPABASE_PUBLISHABLE_KEY (default kosong, layar Tim menampilkan status
+  belum terhubung secara jujur) via BuildConfig di app/build.gradle.kts.
 
 ## Yang belum dikerjakan (prioritas)
-1. Sambungkan layar Tim ke Supabase: auth email/password, profil, buat/gabung
-   tim, ruangan divisi, chat pesan, stok konten, daftar skill, anggota.
-   Saat ini layar Tim masih label "Segera hadir".
+1. Isi SUPABASE_PUBLISHABLE_KEY saat build (lokal/CI) lalu verifikasi live
+   Batch 1. Lanjut Batch 2: ruangan divisi + chat pesan (realtime/polling).
+   Batch 3: stok konten + daftar/transfer skill. Ruangan, chat, stok, dan
+   skill masih berlabel "Segera hadir" di layar Tim.
 2. Poles UI dari feedback pengguna:
    - Mode gelap: ada teks hitam tidak terbaca di kartu glass (label section,
      teks penjelasan, Tentang) — semua Text harus onSurface/onSurfaceVariant.

@@ -26,6 +26,7 @@ class MarkasStore(context: Context) {
         val LANGUAGE = stringPreferencesKey("language")
         val THEME = stringPreferencesKey("theme")
         val KEEP_ALIVE = booleanPreferencesKey("keep_alive")
+        val TEAM_SESSION = stringPreferencesKey("team_session_json")
     }
 
     val slots: Flow<List<Slot>> = appContext.dataStore.data.map { prefs ->
@@ -42,6 +43,19 @@ class MarkasStore(context: Context) {
             theme = prefs[Keys.THEME] ?: "dark",
             keepAlive = prefs[Keys.KEEP_ALIVE] ?: true
         )
+    }
+
+    /** Supabase team session, or null when signed out of the team feature. */
+    val teamSession: Flow<TeamSession?> = appContext.dataStore.data.map { prefs ->
+        decodeTeamSession(prefs[Keys.TEAM_SESSION])
+    }
+
+    suspend fun saveTeamSession(session: TeamSession) {
+        appContext.dataStore.edit { it[Keys.TEAM_SESSION] = encodeTeamSession(session) }
+    }
+
+    suspend fun clearTeamSession() {
+        appContext.dataStore.edit { it.remove(Keys.TEAM_SESSION) }
     }
 
     suspend fun saveSlots(slots: List<Slot>) {
@@ -137,6 +151,34 @@ class MarkasStore(context: Context) {
             }.filter { it.id.isNotBlank() }
         } catch (e: Exception) {
             emptyList()
+        }
+    }
+
+    private fun encodeTeamSession(session: TeamSession): String =
+        JSONObject()
+            .put("userId", session.userId)
+            .put("email", session.email)
+            .put("displayName", session.displayName)
+            .put("accessToken", session.accessToken)
+            .put("refreshToken", session.refreshToken)
+            .put("expiresAtEpochSeconds", session.expiresAtEpochSeconds)
+            .toString()
+
+    private fun decodeTeamSession(json: String?): TeamSession? {
+        if (json.isNullOrBlank()) return null
+        return try {
+            val o = JSONObject(json)
+            val session = TeamSession(
+                userId = o.optString("userId"),
+                email = o.optString("email"),
+                displayName = o.optString("displayName"),
+                accessToken = o.optString("accessToken"),
+                refreshToken = o.optString("refreshToken"),
+                expiresAtEpochSeconds = o.optLong("expiresAtEpochSeconds", 0L)
+            )
+            session.takeIf { it.userId.isNotBlank() && it.accessToken.isNotBlank() }
+        } catch (e: Exception) {
+            null
         }
     }
 }

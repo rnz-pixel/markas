@@ -59,6 +59,7 @@ import id.mamin.markas.data.BroadcastDraft
 import id.mamin.markas.data.DraftStatus
 import id.mamin.markas.data.MarkasStore
 import id.mamin.markas.data.Slot
+import id.mamin.markas.data.TeamRepository
 import id.mamin.markas.data.WebProfiles
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -89,6 +90,7 @@ fun MarkasApp(store: MarkasStore) {
     var overlayOrdinal by rememberSaveable { mutableStateOf(Overlay.NONE.ordinal) }
     val overlay = Overlay.entries[overlayOrdinal]
     var openSlotId by rememberSaveable { mutableStateOf<String?>(null) }
+    val teamRepository = remember(store) { TeamRepository(store) }
     val workingIds = remember { mutableStateListOf<String>() }
     val webViewCache = remember { mutableMapOf<String, WebView>() }
 
@@ -299,6 +301,7 @@ fun MarkasApp(store: MarkasStore) {
                                         )
                                         Overlay.TEAM -> TeamScreen(
                                             strings = s,
+                                            repository = teamRepository,
                                             onBack = { overlayOrdinal = Overlay.NONE.ordinal }
                                         )
                                         Overlay.NONE -> {

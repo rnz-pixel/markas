@@ -51,6 +51,12 @@ Build lokal butuh JDK 17 dan Android SDK (platform 35, build-tools 35):
 gradle :app:assembleDebug :app:assembleRelease
 ```
 
+Fitur Tim membaca konfigurasi Supabase dari env saat build:
+`SUPABASE_URL` (default project Markas) dan `SUPABASE_PUBLISHABLE_KEY`
+(publishable key dari dashboard Supabase, bukan service_role/secret key).
+Tanpa publishable key, layar Tim menampilkan status belum terhubung dan
+fitur lokal tetap jalan.
+
 APK release ditandatangani bila secret signing tersedia di CI
 (`MARKAS_KEYSTORE_BASE64`, `MARKAS_KEYSTORE_PASSWORD`, `MARKAS_KEY_PASSWORD`).
 
