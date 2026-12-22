@@ -1454,9 +1454,6 @@ private fun ContentStockRow(
                         Text(strings.stockCopy, color = MaterialTheme.colorScheme.primary)
                     }
                 }
-                TextButton(onClick = onTransfer, enabled = !busy) {
-                    Text(strings.skillTransfer, color = MaterialTheme.colorScheme.primary)
-                }
                 TextButton(onClick = onDelete, enabled = !busy) {
                     Text(strings.delete, color = MaterialTheme.colorScheme.error)
                 }
