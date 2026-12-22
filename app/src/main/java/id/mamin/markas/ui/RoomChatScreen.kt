@@ -66,11 +66,10 @@ import kotlinx.coroutines.launch
 /**
  * Division room chat (Batch 2).
  *
- * Live updates use clean polling while the room is open: the latest page is
- * re-fetched every [POLL_INTERVAL_MS] from a LaunchedEffect, so polling stops
- * automatically when the user leaves the room. New messages merge by ID
- * without duplicates. A realtime websocket subscription is a later upgrade;
- * the schema already publishes messages to supabase_realtime.
+ * Live updates arrive over a Supabase Realtime websocket subscription,
+ * with a slow polling fallback ([POLL_INTERVAL_MS]) so a dropped socket
+ * never loses messages. Both stop automatically when the user leaves the
+ * room, and new messages merge by ID without duplicates.
  */
 @Composable
 fun RoomChatScreen(
@@ -127,6 +126,26 @@ fun RoomChatScreen(
         while (true) {
             delay(POLL_INTERVAL_MS)
             refresh(showError = false)
+        }
+    }
+
+    // Realtime stream: reconnect with a short pause if the socket drops.
+    LaunchedEffect(room.id, members) {
+        while (true) {
+            val stream = repository.roomMessageStream(room.id) { authorId ->
+                members.firstOrNull { it.userId == authorId }?.displayName
+                    ?: if (authorId == session.userId) {
+                        session.displayName.ifBlank { session.email }
+                    } else {
+                        authorId.take(8)
+                    }
+            } ?: break
+            try {
+                stream.collect { message -> merge(listOf(message)) }
+            } catch (e: Exception) {
+                // Fall through to reconnect; polling covers the gap.
+            }
+            delay(RECONNECT_DELAY_MS)
         }
     }
 
@@ -500,4 +519,5 @@ private fun formatMessageTime(createdAt: String): String {
     return createdAt.substringAfter('T').take(5)
 }
 
-private const val POLL_INTERVAL_MS = 4_000L
+private const val POLL_INTERVAL_MS = 15_000L
+private const val RECONNECT_DELAY_MS = 3_000L

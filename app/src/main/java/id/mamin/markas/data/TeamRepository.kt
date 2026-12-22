@@ -23,6 +23,27 @@ class TeamRepository(
 
     val session: Flow<TeamSession?> = store.teamSession
 
+    private val realtime = RealtimeClient(
+        baseUrl = BuildConfig.SUPABASE_URL,
+        publishableKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+    )
+
+    /**
+     * Live stream of new messages in a room over Supabase Realtime.
+     * Returns null when there is no valid session; the UI keeps a slow
+     * polling fallback either way.
+     */
+    suspend fun roomMessageStream(
+        roomId: String,
+        authorNameFor: (String) -> String
+    ): Flow<ChatMessage>? {
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return null
+        }
+        return realtime.roomMessages(roomId, session.accessToken, authorNameFor)
+    }
+
     suspend fun signUp(
         email: String,
         password: String,
