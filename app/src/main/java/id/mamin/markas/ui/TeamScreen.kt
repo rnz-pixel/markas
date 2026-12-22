@@ -521,6 +521,29 @@ fun TeamScreen(
                                             }
                                             skillsBusy = false
                                         }
+                                    },
+                                    onTransferSkill = { skill, assigneeId ->
+                                        scope.launch {
+                                            skillsBusy = true
+                                            infoMessage = null
+                                            when (
+                                                val result = repository.transferSkill(
+                                                    skill.id, assigneeId
+                                                )
+                                            ) {
+                                                is TeamResult.Success -> {
+                                                    skills = skills.map {
+                                                        if (it.id == skill.id) {
+                                                            result.value
+                                                        } else {
+                                                            it
+                                                        }
+                                                    }
+                                                }
+                                                is TeamResult.Failure -> showFailure(result)
+                                            }
+                                            skillsBusy = false
+                                        }
                                     }
                                 )
                             }
@@ -935,12 +958,14 @@ private fun TeamDetail(
     onDeleteStock: (ContentStockItem) -> Unit,
     onRefreshSkills: () -> Unit,
     onAddSkill: (String, String) -> Unit,
-    onDeleteSkill: (TeamSkill) -> Unit
+    onDeleteSkill: (TeamSkill) -> Unit,
+    onTransferSkill: (TeamSkill, String?) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var deletingStock by remember { mutableStateOf<ContentStockItem?>(null) }
     var deletingSkill by remember { mutableStateOf<TeamSkill?>(null) }
+    var transferringSkill by remember { mutableStateOf<TeamSkill?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBackToList) {
@@ -1067,6 +1092,7 @@ private fun TeamDetail(
                     strings = strings,
                     skill = skill,
                     busy = skillsBusy,
+                    onTransfer = { transferringSkill = skill },
                     onDelete = { deletingSkill = skill }
                 )
             }
@@ -1125,6 +1151,63 @@ private fun TeamDetail(
                     }
                 ) {
                     Text(strings.delete, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    val skillToTransfer = transferringSkill
+    if (skillToTransfer != null) {
+        AnimatedDialog(onDismiss = { transferringSkill = null }) {
+            Text(
+                text = strings.skillTransferTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (member in members) {
+                    TextButton(
+                        onClick = {
+                            transferringSkill = null
+                            onTransferSkill(skillToTransfer, member.userId)
+                        },
+                        enabled = !skillsBusy &&
+                            member.userId != skillToTransfer.assigneeId,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = member.displayName,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                if (skillToTransfer.assigneeId != null) {
+                    TextButton(
+                        onClick = {
+                            transferringSkill = null
+                            onTransferSkill(skillToTransfer, null)
+                        },
+                        enabled = !skillsBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = strings.skillUnassign,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = { transferringSkill = null }) {
+                    Text(strings.cancel, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -1371,6 +1454,9 @@ private fun ContentStockRow(
                         Text(strings.stockCopy, color = MaterialTheme.colorScheme.primary)
                     }
                 }
+                TextButton(onClick = onTransfer, enabled = !busy) {
+                    Text(strings.skillTransfer, color = MaterialTheme.colorScheme.primary)
+                }
                 TextButton(onClick = onDelete, enabled = !busy) {
                     Text(strings.delete, color = MaterialTheme.colorScheme.error)
                 }
@@ -1436,6 +1522,7 @@ private fun SkillRow(
     strings: Strings,
     skill: TeamSkill,
     busy: Boolean,
+    onTransfer: () -> Unit,
     onDelete: () -> Unit
 ) {
     GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -1465,6 +1552,15 @@ private fun SkillRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Text(
+                        text = skill.assigneeName?.let {
+                            String.format(strings.skillHeldBy, it)
+                        } ?: strings.skillUnassigned,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
                     if (skill.createdByName.isNotBlank()) {
                         Text(
                             text = String.format(strings.addedBy, skill.createdByName),
@@ -1473,6 +1569,9 @@ private fun SkillRow(
                             modifier = Modifier.padding(top = 2.dp)
                         )
                     }
+                }
+                TextButton(onClick = onTransfer, enabled = !busy) {
+                    Text(strings.skillTransfer, color = MaterialTheme.colorScheme.primary)
                 }
                 TextButton(onClick = onDelete, enabled = !busy) {
                     Text(strings.delete, color = MaterialTheme.colorScheme.error)

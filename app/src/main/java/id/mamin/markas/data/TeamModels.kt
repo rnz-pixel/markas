@@ -67,9 +67,9 @@ data class ContentStockItem(
 )
 
 /**
- * One shared skill registry entry. The schema has no assignee column yet,
- * so skills are shared with the whole team; transfer needs a schema change.
- * [payloadJson] is the raw jsonb payload, kept for future structured data.
+ * One shared skill registry entry. [assigneeId] is who currently holds the
+ * skill (null = unassigned, shared with the whole team); transferring a
+ * skill updates it. [payloadJson] is the raw jsonb payload.
  */
 data class TeamSkill(
     val id: String,
@@ -79,6 +79,8 @@ data class TeamSkill(
     val payloadJson: String,
     val createdById: String,
     val createdByName: String,
+    val assigneeId: String?,
+    val assigneeName: String?,
     val createdAt: String
 )
 

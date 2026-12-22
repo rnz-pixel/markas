@@ -60,8 +60,14 @@ create table if not exists public.skills (
   description text not null default '',
   payload jsonb not null default '{}'::jsonb,
   created_by uuid references public.profiles (id) on delete set null,
+  assignee_id uuid references public.profiles (id) on delete set null,
   created_at timestamptz not null default now()
 );
+
+-- Existing databases: skill transfer assignee (applied 2026-12-23).
+alter table public.skills
+  add column if not exists assignee_id uuid
+  references public.profiles (id) on delete set null;
 
 -- Helper: is the current user a member of this team?
 create or replace function public.is_team_member(check_team uuid)

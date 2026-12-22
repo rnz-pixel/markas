@@ -529,7 +529,9 @@ class TeamRepository(
         }
         return try {
             val response = client.restGet(
-                "/skills?select=id,team_id,name,description,payload,created_by,created_at,profiles(display_name)" +
+                "/skills?select=id,team_id,name,description,payload,created_by,assignee_id,created_at," +
+                    "creator:profiles!skills_created_by_fkey(display_name)," +
+                    "assignee:profiles!skills_assignee_id_fkey(display_name)" +
                     "&team_id=eq.${SupabaseClient.encode(teamId)}" +
                     "&order=created_at.desc",
                 session.accessToken
@@ -573,7 +575,9 @@ class TeamRepository(
         }
         return try {
             val response = client.restPost(
-                pathAndQuery = "/skills?select=id,team_id,name,description,payload,created_by,created_at,profiles(display_name)",
+                pathAndQuery = "/skills?select=id,team_id,name,description,payload,created_by,assignee_id,created_at," +
+                    "creator:profiles!skills_created_by_fkey(display_name)," +
+                    "assignee:profiles!skills_assignee_id_fkey(display_name)",
                 payload = JSONObject()
                     .put("team_id", teamId)
                     .put("name", cleanName)
@@ -588,6 +592,38 @@ class TeamRepository(
                 ?: return failure(TeamErrorKind.SERVER, "Skill was added without a response.")
             val skill = parseSkill(row, session, fallbackTeamId = teamId)
                 ?: return failure(TeamErrorKind.SERVER, "Skill was added without an ID.")
+            TeamResult.Success(skill)
+        } catch (e: IOException) {
+            networkFailure(e)
+        } catch (e: Exception) {
+            unknownFailure(e)
+        }
+    }
+
+    /** Transfer a skill to a team member, or unassign with null. */
+    suspend fun transferSkill(skillId: String, assigneeId: String?): TeamResult<TeamSkill> {
+        val session = when (val result = validSession()) {
+            is TeamResult.Success -> result.value
+            is TeamResult.Failure -> return result
+        }
+        return try {
+            val response = client.restPatch(
+                pathAndQuery = "/skills?id=eq.${SupabaseClient.encode(skillId)}" +
+                    "&select=id,team_id,name,description,payload,created_by,assignee_id,created_at," +
+                    "creator:profiles!skills_created_by_fkey(display_name)," +
+                    "assignee:profiles!skills_assignee_id_fkey(display_name)",
+                payload = JSONObject().put(
+                    "assignee_id",
+                    assigneeId ?: JSONObject.NULL
+                ),
+                accessToken = session.accessToken,
+                prefer = "return=representation"
+            )
+            if (!response.isSuccess) return serverFailure(response)
+            val row = response.jsonArray()?.optJSONObject(0)
+                ?: return failure(TeamErrorKind.SERVER, "Skill transfer returned no row.")
+            val skill = parseSkill(row, session, fallbackTeamId = "")
+                ?: return failure(TeamErrorKind.SERVER, "Skill transfer returned no ID.")
             TeamResult.Success(skill)
         } catch (e: IOException) {
             networkFailure(e)
@@ -642,6 +678,7 @@ class TeamRepository(
         val id = row.optString("id")
         if (id.isBlank()) return null
         val createdById = row.optString("created_by")
+        val assigneeId = row.optString("assignee_id").ifBlank { null }
         return TeamSkill(
             id = id,
             teamId = row.optString("team_id").ifBlank { fallbackTeamId },
@@ -649,14 +686,23 @@ class TeamRepository(
             description = row.optString("description"),
             payloadJson = row.optJSONObject("payload")?.toString() ?: "{}",
             createdById = createdById,
-            createdByName = profileName(row, session, createdById),
+            createdByName = profileName(row, session, createdById, embedKey = "creator"),
+            assigneeId = assigneeId,
+            assigneeName = assigneeId?.let {
+                profileName(row, session, it, embedKey = "assignee")
+            },
             createdAt = row.optString("created_at")
         )
     }
 
     /** Display name from the profiles embed, with the same fallbacks as members. */
-    private fun profileName(row: JSONObject, session: TeamSession, userId: String): String {
-        val embedded = row.optJSONObject("profiles")
+    private fun profileName(
+        row: JSONObject,
+        session: TeamSession,
+        userId: String,
+        embedKey: String = "profiles"
+    ): String {
+        val embedded = row.optJSONObject(embedKey)
             ?.optString("display_name")
             ?.trim()
             .orEmpty()

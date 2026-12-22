@@ -77,6 +77,19 @@ class SupabaseClient(
         prefer = prefer
     )
 
+    suspend fun restPatch(
+        pathAndQuery: String,
+        payload: JSONObject,
+        accessToken: String,
+        prefer: String
+    ): Response = request(
+        method = "PATCH",
+        path = "/rest/v1$pathAndQuery",
+        payload = payload,
+        accessToken = accessToken,
+        prefer = prefer
+    )
+
     suspend fun restDelete(pathAndQuery: String, accessToken: String): Response =
         request(
             method = "DELETE",
