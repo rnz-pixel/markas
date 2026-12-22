@@ -1,0 +1,42 @@
+name: Build Markas APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GRADLE_OPTS: "-Xmx2g -Dfile.encoding=UTF-8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug and release APKs (32-bit, 64-bit, universal)
+        run: gradle :app:assembleDebug :app:assembleRelease --stacktrace
+
+      - name: Checksums
+        run: |
+          find app/build/outputs/apk -name "*.apk" -print0 | sort -z | xargs -0 sha256sum | tee checksums.txt
+          ls -lh app/build/outputs/apk/debug app/build/outputs/apk/release
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: markas-apks
+          path: |
+            app/build/outputs/apk/**/*.apk
+            checksums.txt
+          if-no-files-found: error
