@@ -1,0 +1,59 @@
+# Markas — Handover untuk developer/AI berikutnya
+
+## Ringkasan
+Markas adalah aplikasi Android multi-akun Muse (Kotlin + Jetpack Compose),
+package `id.mamin.markas`, versi 0.3.0 (versionCode 3). Repo:
+https://github.com/rnz-pixel/markas — rilis v0.3.0:
+https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
+
+## Yang sudah berfungsi
+- Slot akun terisolasi (WebView profile per slot via androidx.webkit
+  ProfileStore bila MULTI_PROFILE didukung, fallback profile bersama)
+- Broadcast antrean draft persisten per slot (kirim manual oleh pengguna)
+- Monitor statistik lokal, Sesi (reset/bersihkan profile), Pengaturan ID/EN,
+  tema gelap/terang/sistem, mode jaga slot tetap hidup
+- UI glass gradien ungu-pink-hitam, bottom nav pill melayang 4 tab,
+  transisi morph/spring
+- ABI splits armeabi-v7a + arm64-v8a + universal, minSdk 26, targetSdk 35
+- Build resmi di GitHub Actions (gradle :app:assembleDebug :app:assembleRelease),
+  heap Gradle 3GB di gradle.properties (R8 butuh itu)
+
+## Backend yang sudah berdiri
+- Supabase project: https://wwsrdagtqiqqwfbyhyxp.supabase.co
+- Skema sudah ter-Run dan terverifikasi: backend/supabase/schema.sql
+  (profiles, teams, team_members, rooms, messages, content_stock, skills,
+  RLS aktif, realtime untuk messages)
+- Publishable key diambil dari dashboard Supabase Settings > API Keys
+  (key publik untuk ditanam di aplikasi). JANGAN pernah memakai
+  service_role/secret key di aplikasi.
+
+## Yang belum dikerjakan (prioritas)
+1. Sambungkan layar Tim ke Supabase: auth email/password, profil, buat/gabung
+   tim, ruangan divisi, chat pesan, stok konten, daftar skill, anggota.
+   Saat ini layar Tim masih label "Segera hadir".
+2. Poles UI dari feedback pengguna:
+   - Mode gelap: ada teks hitam tidak terbaca di kartu glass (label section,
+     teks penjelasan, Tentang) — semua Text harus onSurface/onSurfaceVariant.
+   - Mode terang: pill terpilih bottom nav harus gelap agar terlihat.
+   - Header Akun: hapus chip logo, cukup teks MARKAS + tagline.
+   - Gradien tema terang diperbarui (lavender-putih-glow pink).
+3. Signing release: keystore sudah dibuat pemilik (alias markas), konfigurasi
+   signing di app/build.gradle.kts membaca env MARKAS_KEYSTORE_PATH,
+   MARKAS_KEYSTORE_PASSWORD, MARKAS_KEY_ALIAS, MARKAS_KEY_PASSWORD.
+   Perlu GitHub Actions secrets MARKAS_KEYSTORE_BASE64,
+   MARKAS_KEYSTORE_PASSWORD, MARKAS_KEY_PASSWORD dan update workflow
+   .github/workflows/build-apk.yml untuk decode keystore.
+4. Fitur lokal lanjutan: urutan slot naik/turun, warna avatar, wallpaper,
+   cek update dari GitHub Releases.
+
+## Keputusan desain yang jangan diubah tanpa alasan
+- Clean-room: kode/nama/aset sendiri, jangan menyalin Musenatix.
+- Tidak ada auto-approve izin; semua persetujuan keputusan pengguna.
+- Backend hanya untuk fitur tim; kredensial akun Muse tidak pernah ke server.
+- Disiplin Git: .gitignore, commit kecil Conventional Commits, status bersih.
+- APK hasil build dikirim langsung ke pemilik, bukan disuruh unduh sendiri.
+
+## Struktur penting
+- app/src/main/java/id/mamin/markas/ — MainActivity, data/, ui/
+- docs/ARCHITECTURE.md, docs/ROADMAP.md
+- assets/ logo dan preview UI
