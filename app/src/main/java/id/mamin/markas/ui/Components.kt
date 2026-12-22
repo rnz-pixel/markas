@@ -48,13 +48,13 @@ import java.util.Locale
 
 /** Avatar palette: background to foreground pairs, emerald/gold family first. */
 private val AvatarPalette = listOf(
-    Color(0xFF0E4A37) to Color(0xFFB9F0DA),
-    Color(0xFF4A3A12) to Color(0xFFF6DFAC),
+    Color(0xFF4A1030) to Color(0xFFFBCFE8),
+    Color(0xFF2E1065) to Color(0xFFDDD6FE),
     Color(0xFF123B4F) to Color(0xFFBFE3F2),
     Color(0xFF3D1E4F) to Color(0xFFE3CFF5),
     Color(0xFF4F1E2A) to Color(0xFFF5CFD8),
-    Color(0xFF1E4F3A) to Color(0xFFCFF5DE),
-    Color(0xFF4F3412) to Color(0xFFF5E0C8),
+    Color(0xFF500F38) to Color(0xFFF9A8D4),
+    Color(0xFF3B0764) to Color(0xFFC4B5FD),
     Color(0xFF1E2A4F) to Color(0xFFC8D4F5)
 )
 

@@ -142,7 +142,7 @@ fun WebViewScreen(
                         cached
                     } else {
                         WebView(context).also { webView ->
-                            webView.setBackgroundColor(0xFF071410.toInt())
+                            webView.setBackgroundColor(0xFF070408.toInt())
                             webView.settings.javaScriptEnabled = true
                             webView.settings.domStorageEnabled = true
                             webView.settings.databaseEnabled = true
