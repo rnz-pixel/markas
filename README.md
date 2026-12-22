@@ -1,43 +1,69 @@
 # Markas
 
-Aplikasi Android multi-akun versi lengkap, dibangun clean-room dari perilaku
-publik Musenatix (repo fnatyx/musenatix hanya berisi README, gambar, dan
-manifest update, tanpa source code dan tanpa lisensi, jadi tidak ada kode
-atau aset yang disalin).
+![Logo Markas](assets/logo-m-ungu-pink.png)
 
-Package id: `id.mamin.markas`.
+**Semua akunmu, satu tempat.**
 
-## Target
+Markas adalah aplikasi Android multi-akun Muse: setiap akun punya slot
+terisolasi sendiri, lengkap dengan Broadcast, Monitor, Sesi, dan halaman
+Tim. Dibangun clean-room dengan kode, nama, dan aset sendiri.
 
-- Android native: Kotlin + Jetpack Compose, MVVM, Room, DataStore, WorkManager
-- Support 32-bit (`armeabi-v7a`) dan 64-bit (`arm64-v8a`) lewat ABI splits,
-  plus APK universal untuk sideload
-- Backend fullstack untuk fitur tim: API + WebSocket + PostgreSQL
-- Fitur: slot akun terpisah, Broadcast, Monitor, Sesi, Pengaturan ID/EN,
-  ruang tim, mention, polling, stok konten, transfer skill, statistik,
-  proxy per akun, cek IP, update dari dalam aplikasi
+![Preview UI Markas](assets/preview-ui-markas.png)
 
-## Struktur
+Package id: `id.mamin.markas` · Versi saat ini: **0.3.0**
 
-- `app/` modul Android
-- `backend/` API server (Kotlin/Ktor)
-- `docs/ARCHITECTURE.md` hasil analisis dan desain arsitektur
-- `docs/ROADMAP.md` milestone pengerjaan
-- `infra/` docker compose untuk backend + database lokal
+## Fitur
+
+- Slot akun terpisah dengan WebView profile terisolasi per slot
+- Avatar dan status per slot (belum login / aktif / sedang bekerja)
+- Broadcast: antrean draft per slot, kirim manual dengan konfirmasi
+- Monitor: statistik pemakaian lokal per slot
+- Sesi: tutup sesi dan bersihkan profile per slot, mode jaga slot tetap hidup
+- Halaman Tim: ruangan divisi, stok konten, daftar skill, anggota
+- Bahasa Indonesia / Inggris, tema gelap / terang / sistem
+- Transisi morph dan spring di seluruh UI
+- Support **32-bit (`armeabi-v7a`)** dan **64-bit (`arm64-v8a`)**, plus APK universal
+- Backend Supabase (Postgres + Auth + Realtime + RLS) untuk fitur tim,
+  skema di `backend/supabase/schema.sql`
+
+Tidak ada auto-approve izin di aplikasi ini. Semua persetujuan selalu
+keputusan pengguna.
+
+## Unduh
+
+APK terbaru ada di halaman
+[Releases](https://github.com/rnz-pixel/markas/releases).
+Pilih varian sesuai perangkat:
+
+- `app-armeabi-v7a-debug.apk` untuk HP 32-bit
+- `app-arm64-v8a-debug.apk` untuk HP 64-bit
+- `app-universal-debug.apk` untuk semua perangkat
 
 ## Build
 
-Butuh JDK 17 dan Android SDK (platform 35, build-tools 35).
+Build resmi berjalan di GitHub Actions setiap push ke `main`
+(workflow `Build Markas APK`), menghasilkan APK debug dan release
+32-bit, 64-bit, dan universal beserta `checksums.txt` SHA-256.
+
+Build lokal butuh JDK 17 dan Android SDK (platform 35, build-tools 35):
 
 ```bash
-./gradlew :app:assembleRelease
-# hasil: app/build/outputs/apk/release/
-#   app-armeabi-v7a-release.apk  (32-bit)
-#   app-arm64-v8a-release.apk    (64-bit)
-#   app-universal-release.apk
+gradle :app:assembleDebug :app:assembleRelease
 ```
+
+APK release ditandatangani bila secret signing tersedia di CI
+(`MARKAS_KEYSTORE_BASE64`, `MARKAS_KEYSTORE_PASSWORD`, `MARKAS_KEY_PASSWORD`).
+
+## Struktur
+
+- `app/` modul Android (Kotlin + Jetpack Compose)
+- `backend/supabase/` skema database fitur tim
+- `docs/ARCHITECTURE.md` desain arsitektur
+- `docs/ROADMAP.md` milestone pengerjaan
+- `assets/` logo dan preview UI
 
 ## Git
 
-Conventional Commits, commit kecil per fitur, `git status` bersih sebelum
-laporan selesai. Keystore dan `.env` tidak pernah masuk repo.
+Repo ini dikerjakan dengan disiplin Git: `.gitignore` lengkap,
+commit kecil berpesan jelas (Conventional Commits), working tree bersih
+di akhir setiap batch.
