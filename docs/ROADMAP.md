@@ -7,14 +7,16 @@
 - [ ] Install JDK 17 + Android SDK, build APK pertama 32-bit dan 64-bit
 
 ## M1 Slot akun
-- [ ] CRUD slot, avatar per slot, urutan slot
-- [ ] WebView profile terisolasi per slot, buka muse.ai
-- [ ] Tanda akun sedang bekerja, jaga slot tetap hidup
+- [x] CRUD slot, avatar per slot
+- [x] WebView profile terisolasi per slot, buka muse.ai (fallback profile bersama di WebView lama)
+- [x] Tanda akun sedang bekerja, jaga slot tetap hidup
+- [ ] Urutan slot (drag reorder)
 
 ## M2 Broadcast, Monitor, Sesi, Pengaturan
-- [ ] Broadcast draft ke banyak slot dengan konfirmasi per slot
-- [ ] Monitor statistik lokal dan pemakaian
-- [ ] Halaman Sesi, Pengaturan bahasa ID/EN, tema, wallpaper
+- [x] Broadcast draft ke banyak slot dengan konfirmasi per slot
+- [x] Monitor statistik lokal
+- [x] Halaman Sesi, Pengaturan bahasa ID/EN, tema gelap/terang/sistem
+- [ ] Probe pemakaian dari halaman, wallpaper
 
 ## M3 Backend dan fitur tim
 - [ ] API auth + RBAC, PostgreSQL, migrasi, health check
