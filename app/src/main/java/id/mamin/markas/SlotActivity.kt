@@ -43,10 +43,7 @@ class SlotActivity : ComponentActivity() {
                 else -> true
             }
             MarkasTheme(darkTheme = darkTheme) {
-                MarkasBackground(
-                    modifier = Modifier.fillMaxSize(),
-                    wallpaper = settings.wallpaper
-                ) {
+                Box(Modifier.fillMaxSize()) {
                     if (slot != null) {
                         WebViewScreen(
                             slot = slot,
