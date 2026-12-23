@@ -1,6 +1,8 @@
 package com.markas.app.ui
 
 import android.Manifest
+import android.net.Uri
+import androidx.browser.customtabs.CustomTabsIntent
 import android.graphics.Bitmap
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -140,6 +142,10 @@ fun WebViewScreen(
                         maxLines = 1
                     )
                 }
+            }
+            val headerContext = androidx.compose.ui.platform.LocalContext.current
+            TextButton(onClick = { openCustomTab(headerContext) }) {
+                Text(strings.openInBrowser)
             }
             TextButton(onClick = { loadError = null; webViewRef?.reload() }) {
                 Text(strings.reload)
@@ -442,4 +448,21 @@ private fun friendlyResource(resource: String): String = when (resource) {
     PermissionRequest.RESOURCE_MIDI_SYSEX -> "MIDI"
     "geolocation" -> "lokasi / location"
     else -> resource
+}
+
+
+private fun openCustomTab(context: android.content.Context) {
+    try {
+        CustomTabsIntent.Builder()
+            .setShowTitle(true)
+            .build()
+            .launchUrl(context, Uri.parse(AppInfo.HOME_URL))
+    } catch (e: Exception) {
+        context.startActivity(
+            android.content.Intent(
+                android.content.Intent.ACTION_VIEW,
+                Uri.parse(AppInfo.HOME_URL)
+            )
+        )
+    }
 }
