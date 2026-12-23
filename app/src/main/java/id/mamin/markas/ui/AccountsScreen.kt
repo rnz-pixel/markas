@@ -60,6 +60,7 @@ fun AccountsScreen(
     onResetSlot: (Slot) -> Unit,
     onMoveSlot: (Slot, Int) -> Unit,
     onSlotColor: (Slot, Int) -> Unit,
+    onSlotProxy: (Slot, String) -> Unit,
     onOpenBroadcast: () -> Unit,
     onOpenTeam: () -> Unit
 ) {
@@ -377,6 +378,8 @@ fun AccountsScreen(
                 onRenameSlot(slot, name)
             },
             onColorChange = { colorIndex -> onSlotColor(slot, colorIndex) },
+            initialProxy = slot.proxy,
+            onProxyChange = { proxy -> onSlotProxy(slot, proxy) },
             onDelete = {
                 editingSlot = null
                 deletingSlot = slot
@@ -494,10 +497,14 @@ private fun SlotNameDialog(
     onConfirm: (String) -> Unit,
     onDelete: (() -> Unit)? = null,
     initialColorIndex: Int? = null,
-    onColorChange: ((Int) -> Unit)? = null
+    onColorChange: ((Int) -> Unit)? = null,
+    initialProxy: String? = null,
+    onProxyChange: ((String) -> Unit)? = null
 ) {
     var name by remember { mutableStateOf(initialName) }
     var colorIndex by remember { mutableStateOf(initialColorIndex ?: 0) }
+    var proxy by remember { mutableStateOf(initialProxy ?: "") }
+    val proxyValid = com.markas.app.data.ProxyManager.isValid(proxy)
     AnimatedDialog(onDismiss = onDismiss) {
         Text(
             text = title,
@@ -549,6 +556,22 @@ private fun SlotNameDialog(
                 }
             }
         }
+        if (initialProxy != null && onProxyChange != null) {
+            OutlinedTextField(
+                value = proxy,
+                onValueChange = { proxy = it },
+                label = { Text(strings.proxySlot) },
+                placeholder = { Text(strings.proxyHint) },
+                supportingText = {
+                    if (!proxyValid) Text(strings.proxyInvalid)
+                },
+                isError = !proxyValid,
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp)
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -567,8 +590,11 @@ private fun SlotNameDialog(
             TextButton(onClick = onDismiss) { Text(strings.cancel) }
             Spacer(Modifier.width(8.dp))
             Button(
-                onClick = { onConfirm(name.trim()) },
-                enabled = name.isNotBlank()
+                onClick = {
+                    if (proxyValid) onProxyChange?.invoke(proxy.trim())
+                    onConfirm(name.trim())
+                },
+                enabled = name.isNotBlank() && proxyValid
             ) { Text(strings.save) }
         }
     }

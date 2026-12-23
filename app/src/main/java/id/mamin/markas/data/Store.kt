@@ -27,6 +27,7 @@ class MarkasStore(context: Context) {
         val THEME = stringPreferencesKey("theme")
         val KEEP_ALIVE = booleanPreferencesKey("keep_alive")
         val WALLPAPER = stringPreferencesKey("wallpaper")
+        val GLOBAL_PROXY = stringPreferencesKey("global_proxy")
         val TEAM_SESSION = stringPreferencesKey("team_session_json")
     }
 
@@ -43,7 +44,8 @@ class MarkasStore(context: Context) {
             language = prefs[Keys.LANGUAGE] ?: "id",
             theme = prefs[Keys.THEME] ?: "dark",
             keepAlive = prefs[Keys.KEEP_ALIVE] ?: true,
-            wallpaper = prefs[Keys.WALLPAPER] ?: "aurora"
+            wallpaper = prefs[Keys.WALLPAPER] ?: "aurora",
+            globalProxy = prefs[Keys.GLOBAL_PROXY] ?: ""
         )
     }
 
@@ -74,6 +76,7 @@ class MarkasStore(context: Context) {
             it[Keys.THEME] = settings.theme
             it[Keys.KEEP_ALIVE] = settings.keepAlive
             it[Keys.WALLPAPER] = settings.wallpaper
+            it[Keys.GLOBAL_PROXY] = settings.globalProxy
         }
     }
 
@@ -92,6 +95,7 @@ class MarkasStore(context: Context) {
                     .put("openCount", slot.openCount)
                     .put("totalDurationMs", slot.totalDurationMs)
                     .put("sessionActive", slot.sessionActive)
+                    .put("proxy", slot.proxy)
             )
         }
         return array.toString()
@@ -111,7 +115,8 @@ class MarkasStore(context: Context) {
                     lastOpenedAt = o.optLong("lastOpenedAt", 0L),
                     openCount = o.optInt("openCount", 0),
                     totalDurationMs = o.optLong("totalDurationMs", 0L),
-                    sessionActive = o.optBoolean("sessionActive", false)
+                    sessionActive = o.optBoolean("sessionActive", false),
+                    proxy = o.optString("proxy", "")
                 )
             }.filter { it.id.isNotBlank() }
         } catch (e: Exception) {

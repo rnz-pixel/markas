@@ -9,7 +9,9 @@ data class Slot(
     val lastOpenedAt: Long = 0L,
     val openCount: Int = 0,
     val totalDurationMs: Long = 0L,
-    val sessionActive: Boolean = false
+    val sessionActive: Boolean = false,
+    /** Manual proxy for this slot, e.g. socks5://host:1080; blank = inherit global. */
+    val proxy: String = ""
 )
 
 enum class SlotStatus { NOT_LOGGED_IN, ACTIVE, WORKING }
@@ -35,7 +37,9 @@ data class AppSettings(
     val language: String = "id", // "id" | "en"
     val theme: String = "dark", // "dark" | "light" | "system"
     val keepAlive: Boolean = true,
-    val wallpaper: String = "aurora" // aurora | sunset | ocean | mono
+    val wallpaper: String = "aurora", // aurora | sunset | ocean | mono
+    /** Manual proxy for all accounts; blank = direct. Slot proxy wins. */
+    val globalProxy: String = ""
 )
 
 object AppInfo {

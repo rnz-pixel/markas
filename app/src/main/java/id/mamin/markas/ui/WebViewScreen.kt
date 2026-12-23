@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.markas.app.data.AppInfo
 import com.markas.app.data.ApprovalInbox
+import com.markas.app.data.ProxyManager
 import com.markas.app.data.Slot
 import com.markas.app.data.WebProfiles
 
@@ -60,6 +61,7 @@ fun WebViewScreen(
     slot: Slot,
     strings: Strings,
     keepAlive: Boolean,
+    globalProxy: String,
     webViewCache: MutableMap<String, WebView>,
     onWorkingChange: (Boolean) -> Unit,
     onExit: (durationMs: Long) -> Unit
@@ -70,6 +72,11 @@ fun WebViewScreen(
     var webViewRef by remember(slot.id) { mutableStateOf<WebView?>(null) }
     var firstPageLoaded by remember(slot.id) { mutableStateOf(webViewCache.containsKey(slot.id)) }
     val isolated = remember(slot.id) { WebProfiles.isolationSupported() }
+    // Effective proxy: slot wins, else global, else direct. Reapplied on
+    // every slot open because ProxyController is process-wide.
+    remember(slot.id, slot.proxy, globalProxy) {
+        ProxyManager.applyForSlot(slot.proxy, globalProxy)
+    }
 
     fun exit() {
         onWorkingChange(false)

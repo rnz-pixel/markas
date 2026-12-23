@@ -177,6 +177,7 @@ fun MarkasApp(store: MarkasStore) {
                         slot = openSlot,
                         strings = strings,
                         keepAlive = settings.keepAlive,
+                        globalProxy = settings.globalProxy,
                         webViewCache = webViewCache,
                         onWorkingChange = { working ->
                             if (working) {
@@ -398,6 +399,17 @@ fun MarkasApp(store: MarkasStore) {
                                                     }
                                                 }
                                             },
+                                            onSlotProxy = { slot, proxy ->
+                                                updateSlots { list ->
+                                                    list.map {
+                                                        if (it.id == slot.id) {
+                                                            it.copy(proxy = proxy)
+                                                        } else {
+                                                            it
+                                                        }
+                                                    }
+                                                }
+                                            },
                                             onOpenBroadcast = {
                                                 overlayOrdinal = Overlay.BROADCAST.ordinal
                                             },
@@ -419,6 +431,7 @@ fun MarkasApp(store: MarkasStore) {
                                             strings = s,
                                             language = language,
                                             keepAlive = settings.keepAlive,
+                        globalProxy = settings.globalProxy,
                                             onKeepAliveChange = { keepAlive ->
                                                 scope.launch {
                                                     store.saveSettings(
