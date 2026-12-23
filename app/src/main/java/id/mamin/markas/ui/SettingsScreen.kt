@@ -234,6 +234,84 @@ fun SettingsScreen(
         }
 
         item {
+            SettingsCard(title = strings.networkTitle) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                var checking by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(false)
+                }
+                var info by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf<com.markas.app.data.IpInfo?>(null)
+                }
+                var failed by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(false)
+                }
+                val vpnActive = com.markas.app.data.IpChecker.isVpnActive(context)
+                Text(
+                    text = if (vpnActive) strings.vpnOn else strings.vpnOff,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (vpnActive) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+                info?.let { ip ->
+                    Text(
+                        text = ip.ip,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                    Text(
+                        text = listOf(ip.city, ip.country, ip.isp)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (failed) {
+                    Text(
+                        text = strings.ipFailed,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 10.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                checking = true
+                                failed = false
+                                val result = com.markas.app.data.IpChecker
+                                    .fetch(context)
+                                if (result == null) failed = true else info = result
+                                checking = false
+                            }
+                        },
+                        enabled = !checking
+                    ) {
+                        Text(
+                            if (checking) strings.checkingIp else strings.checkIp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    TextButton(onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_VPN_SETTINGS)
+                        )
+                    }) { Text(strings.openVpnSettings) }
+                }
+            }
+        }
+
+        item {
             SettingsCard(title = strings.about) {
                 Text(
                     text = "Markas",
