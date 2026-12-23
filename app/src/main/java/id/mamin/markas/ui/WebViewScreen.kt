@@ -232,20 +232,16 @@ fun WebViewScreen(
                                     // WebViews: force light color scheme and
                                     // keep popups in this same WebView.
                                     view?.evaluateJavascript(
-                                        "(function(){" +
-                                            "document.documentElement.style.colorScheme='light';" +
-                                            "var m=document.querySelector('meta[name=color-scheme]');" +
-                                            "if(m)m.setAttribute('content','light');" +
-                                            "window.open=function(u){if(u)location.href=u;return window;};" +
-                                            "var s=document.createElement('style');" +
-                                            "s.textContent='*{opacity:1!important;transform:none!important;animation:none!important;transition:none!important}';" +
-                                            "document.head.appendChild(s);" +
-                                            "setTimeout(function(){var els=document.querySelectorAll('a,button');" +
-                                            "for(var i=0;i<els.length;i++){var tx=(els[i].textContent||'').toLowerCase();" +
-                                            "if(tx.indexOf('sign in')>=0||tx.indexOf('log in')>=0||tx.indexOf('masuk')>=0){els[i].click();break;}}},800);" +
-                                            "})()",
-                                        null
-                                    )
+                                        "(function(){var out=[];var els=document.querySelectorAll('a,button');" +
+                                            "for(var i=0;i<els.length&&out.length<8;i++){" +
+                                            "var tx=(els[i].textContent||'').trim().slice(0,24);" +
+                                            "var hr=els[i].href||'';if(tx||hr)out.push(tx+'|'+hr);}" +
+                                            "return document.body.innerText.length+' :: '+out.join(' ; ');})()"
+                                    ) { result ->
+                                        if (result != null && result != "null") {
+                                            pageTitle = result.trim('"').take(180)
+                                        }
+                                    }
                                 }
 
                                 override fun onReceivedError(
