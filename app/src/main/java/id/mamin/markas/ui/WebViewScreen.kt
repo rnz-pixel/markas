@@ -234,6 +234,9 @@ fun WebViewScreen(
                                             "var m=document.querySelector('meta[name=color-scheme]');" +
                                             "if(m)m.setAttribute('content','light');" +
                                             "window.open=function(u){if(u)location.href=u;return window;};" +
+                                            "var s=document.createElement('style');" +
+                                            "s.textContent='*{opacity:1!important;transform:none!important;animation:none!important;transition:none!important}';" +
+                                            "document.head.appendChild(s);" +
                                             "})()",
                                         null
                                     )
