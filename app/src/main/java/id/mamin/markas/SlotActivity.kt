@@ -86,12 +86,11 @@ class SlotActivity : ComponentActivity() {
 
         fun launch(context: Context, slotId: String, slotName: String) {
             val intent = Intent(context, SlotActivity::class.java).apply {
+                // Unique data URI per slot: one Recents task per slot,
+                // reopening the same slot reuses its existing task.
+                data = android.net.Uri.parse("markas://slot/$slotId")
                 putExtra(EXTRA_SLOT_ID, slotId)
-                // Separate Recents task per slot, labelled with the slot name.
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_DOCUMENT or
-                        Intent.FLAG_ACTIVITY_MULTIPLE_TASK
-                )
+                addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
             }
             context.startActivity(intent)
         }

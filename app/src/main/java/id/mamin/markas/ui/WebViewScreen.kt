@@ -190,7 +190,7 @@ fun WebViewScreen(
                             webView.settings.displayZoomControls = false
                             webView.settings.setGeolocationEnabled(true)
                             webView.settings.javaScriptCanOpenWindowsAutomatically = true
-                            webView.settings.setSupportMultipleWindows(true)
+                            webView.settings.setSupportMultipleWindows(false)
                             webView.settings.mediaPlaybackRequiresUserGesture = true
                             webView.settings.mixedContentMode =
                                 WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
