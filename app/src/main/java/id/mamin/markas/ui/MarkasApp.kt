@@ -100,6 +100,7 @@ fun MarkasApp(store: MarkasStore) {
     val overlay = Overlay.entries[overlayOrdinal]
     var openSlotId by rememberSaveable { mutableStateOf<String?>(null) }
     val teamRepository = remember(store) { TeamRepository(store) }
+    val context = LocalContext.current
     val workingIds = remember { mutableStateListOf<String>() }
     // Insertion-ordered so the oldest keep-alive WebView can be evicted.
     val webViewCache = remember { LinkedHashMap<String, WebView>() }
@@ -135,7 +136,7 @@ fun MarkasApp(store: MarkasStore) {
                 }
             }
         }
-        openSlotId = slot.id
+        com.markas.app.SlotActivity.launch(context, slot.id, slot.name)
     }
 
     fun closeSession(slot: Slot) {

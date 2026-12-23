@@ -1,0 +1,102 @@
+package com.markas.app
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.webkit.WebView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import com.markas.app.data.AppSettings
+import com.markas.app.data.MarkasStore
+import com.markas.app.ui.MarkasBackground
+import com.markas.app.ui.MarkasTheme
+import com.markas.app.ui.WebViewScreen
+import com.markas.app.ui.stringsFor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/**
+ * One slot in its own Android task, like a separate app window in Recents.
+ * The WebView (and its isolated profile) lives here, not in a browser tab,
+ * so the AI chat stays inside Markas while each slot is its own task.
+ */
+class SlotActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val slotId = intent.getStringExtra(EXTRA_SLOT_ID).orEmpty()
+        val store = MarkasStore(applicationContext)
+        setContent {
+            val slots by store.slots.collectAsState(initial = emptyList())
+            val settings by store.settings.collectAsState(initial = AppSettings())
+            val slot = slots.firstOrNull { it.id == slotId }
+            val darkTheme = when (settings.theme) {
+                "light" -> false
+                "system" -> androidx.compose.foundation.isSystemInDarkTheme()
+                else -> true
+            }
+            MarkasTheme(darkTheme = darkTheme) {
+                MarkasBackground(
+                    modifier = Modifier.fillMaxSize(),
+                    wallpaper = settings.wallpaper
+                ) {
+                    if (slot != null) {
+                        WebViewScreen(
+                            slot = slot,
+                            strings = stringsFor(settings.language),
+                            keepAlive = settings.keepAlive,
+                            globalProxy = settings.globalProxy,
+                            warmWebViews = settings.warmWebViews,
+                            webViewCache = webViewCache,
+                            onWorkingChange = {},
+                            onExit = { durationMs ->
+                                CoroutineScope(Dispatchers.IO).launch {
+                                    val current = slots.map {
+                                        if (it.id == slot.id) {
+                                            it.copy(
+                                                totalDurationMs =
+                                                    it.totalDurationMs + durationMs
+                                            )
+                                        } else {
+                                            it
+                                        }
+                                    }
+                                    store.saveSlots(current)
+                                }
+                                finish()
+                            }
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize())
+                    }
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val EXTRA_SLOT_ID = "slot_id"
+
+        /** Warm WebViews shared across slot tasks in this process. */
+        val webViewCache = LinkedHashMap<String, WebView>()
+
+        fun launch(context: Context, slotId: String, slotName: String) {
+            val intent = Intent(context, SlotActivity::class.java).apply {
+                putExtra(EXTRA_SLOT_ID, slotId)
+                // Separate Recents task per slot, labelled with the slot name.
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_DOCUMENT or
+                        Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+                )
+            }
+            context.startActivity(intent)
+        }
+    }
+}
