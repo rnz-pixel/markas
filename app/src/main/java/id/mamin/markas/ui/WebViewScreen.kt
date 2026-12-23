@@ -2,7 +2,11 @@ package com.markas.app.ui
 
 import android.Manifest
 import android.graphics.Bitmap
+import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.PermissionRequest
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -70,6 +74,7 @@ fun WebViewScreen(
     val startedAt = remember(slot.id) { System.currentTimeMillis() }
     var progress by remember(slot.id) { mutableIntStateOf(0) }
     var pageTitle by remember(slot.id) { mutableStateOf("") }
+    var loadError by remember(slot.id) { mutableStateOf<String?>(null) }
     var webViewRef by remember(slot.id) { mutableStateOf<WebView?>(null) }
     var firstPageLoaded by remember(slot.id) { mutableStateOf(webViewCache.containsKey(slot.id)) }
     val isolated = remember(slot.id) { WebProfiles.isolationSupported() }
@@ -136,7 +141,7 @@ fun WebViewScreen(
                     )
                 }
             }
-            TextButton(onClick = { webViewRef?.reload() }) {
+            TextButton(onClick = { loadError = null; webViewRef?.reload() }) {
                 Text(strings.reload)
             }
         }
@@ -166,6 +171,21 @@ fun WebViewScreen(
                             webView.settings.builtInZoomControls = true
                             webView.settings.displayZoomControls = false
                             webView.settings.setGeolocationEnabled(true)
+                            webView.settings.javaScriptCanOpenWindowsAutomatically = true
+                            webView.settings.setSupportMultipleWindows(true)
+                            webView.settings.mediaPlaybackRequiresUserGesture = false
+                            webView.settings.mixedContentMode =
+                                WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            // muse.ai renders blank with the default WebView
+                            // user agent (contains "; wv"); present as Chrome.
+                            webView.settings.userAgentString =
+                                "Mozilla/5.0 (Linux; Android 14; Pixel 8) " +
+                                "AppleWebKit/537.36 (KHTML, like Gecko) " +
+                                "Chrome/131.0.0.0 Mobile Safari/537.36"
+                            CookieManager.getInstance().apply {
+                                setAcceptCookie(true)
+                                setAcceptThirdPartyCookies(webView, true)
+                            }
                             // Profile must be set before the first load.
                             WebProfiles.applyProfile(webView, slot.id)
                             webView.webViewClient = object : WebViewClient() {
@@ -182,6 +202,19 @@ fun WebViewScreen(
                                     progress = 100
                                     firstPageLoaded = true
                                     onWorkingChange(false)
+                                }
+
+                                override fun onReceivedError(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                    error: WebResourceError?
+                                ) {
+                                    if (request?.isForMainFrame == true) {
+                                        loadError = error?.description?.toString()
+                                            ?: "error"
+                                        firstPageLoaded = true
+                                        onWorkingChange(false)
+                                    }
                                 }
                             }
                             webView.webChromeClient = object : WebChromeClient() {
@@ -239,6 +272,33 @@ fun WebViewScreen(
                 },
                 modifier = Modifier.fillMaxSize()
             )
+
+            if (loadError != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                ) {
+                    Text(
+                        text = strings.pageLoadFailed,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = loadError.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 10.dp)
+                    )
+                    Button(onClick = {
+                        loadError = null
+                        webViewRef?.reload()
+                    }) { Text(strings.reload, fontWeight = FontWeight.Bold) }
+                }
+            }
 
             // Branded loading state instead of a white flash.
             if (!firstPageLoaded) {
