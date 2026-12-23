@@ -166,8 +166,11 @@ fun WebViewScreen(
                             webView.settings.javaScriptEnabled = true
                             webView.settings.domStorageEnabled = true
                             webView.settings.databaseEnabled = true
-                            webView.settings.loadWithOverviewMode = true
-                            webView.settings.useWideViewPort = true
+                            webView.settings.loadWithOverviewMode = false
+                            webView.settings.useWideViewPort = false
+                            webView.settings.textZoom = 100
+                            webView.settings.layoutAlgorithm =
+                                WebSettings.LayoutAlgorithm.NORMAL
                             webView.settings.builtInZoomControls = true
                             webView.settings.displayZoomControls = false
                             webView.settings.setGeolocationEnabled(true)
@@ -178,10 +181,21 @@ fun WebViewScreen(
                                 WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                             // muse.ai renders blank with the default WebView
                             // user agent (contains "; wv"); present as Chrome.
+                            // Desktop UA: the mobile landing hero renders
+                            // blank in WebView; desktop layout shows login.
                             webView.settings.userAgentString =
-                                "Mozilla/5.0 (Linux; Android 14; Pixel 8) " +
+                                "Mozilla/5.0 (X11; Linux x86_64) " +
                                 "AppleWebKit/537.36 (KHTML, like Gecko) " +
-                                "Chrome/131.0.0.0 Mobile Safari/537.36"
+                                "Chrome/131.0.0.0 Safari/537.36"
+                            if (androidx.webkit.WebViewFeature.isFeatureSupported(
+                                    androidx.webkit.WebViewFeature.FORCE_DARK
+                                )
+                            ) {
+                                androidx.webkit.WebSettingsCompat.setForceDark(
+                                    webView.settings,
+                                    androidx.webkit.WebSettingsCompat.FORCE_DARK_OFF
+                                )
+                            }
                             CookieManager.getInstance().apply {
                                 setAcceptCookie(true)
                                 setAcceptThirdPartyCookies(webView, true)
