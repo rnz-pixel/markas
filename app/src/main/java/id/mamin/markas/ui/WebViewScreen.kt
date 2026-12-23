@@ -295,6 +295,7 @@ fun WebViewScreen(
                                     evicted.destroy()
                                 }
                             }
+                            webView.clearCache(true)
                             webView.loadUrl(AppInfo.HOME_URL)
                         }
                     }
