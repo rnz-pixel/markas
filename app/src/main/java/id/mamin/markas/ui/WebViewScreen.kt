@@ -167,6 +167,13 @@ fun WebViewScreen(
                         cached
                     } else {
                         WebView(context).also { webView ->
+                            // Without MATCH_PARENT, AndroidView gives the
+                            // WebView WRAP_CONTENT and 100vh/100dvh pages
+                            // (muse.ai) collapse to a blank hero.
+                            webView.layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
                             webView.setBackgroundColor(android.graphics.Color.WHITE)
                             webView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                             webView.settings.allowContentAccess = true
@@ -231,17 +238,6 @@ fun WebViewScreen(
                                     // muse.ai hero renders blank in some
                                     // WebViews: force light color scheme and
                                     // keep popups in this same WebView.
-                                    view?.evaluateJavascript(
-                                        "(function(){var out=[];var els=document.querySelectorAll('a,button');" +
-                                            "for(var i=0;i<els.length&&out.length<8;i++){" +
-                                            "var tx=(els[i].textContent||'').trim().slice(0,24);" +
-                                            "var hr=els[i].href||'';if(tx||hr)out.push(tx+'|'+hr);}" +
-                                            "return document.body.innerText.length+' :: '+out.join(' ; ');})()"
-                                    ) { result ->
-                                        if (result != null && result != "null") {
-                                            pageTitle = result.trim('"').take(180)
-                                        }
-                                    }
                                 }
 
                                 override fun onReceivedError(
