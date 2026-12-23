@@ -240,6 +240,9 @@ fun WebViewScreen(
                                             "var s=document.createElement('style');" +
                                             "s.textContent='*{opacity:1!important;transform:none!important;animation:none!important;transition:none!important}';" +
                                             "document.head.appendChild(s);" +
+                                            "setTimeout(function(){var els=document.querySelectorAll('a,button');" +
+                                            "for(var i=0;i<els.length;i++){var tx=(els[i].textContent||'').toLowerCase();" +
+                                            "if(tx.indexOf('sign in')>=0||tx.indexOf('log in')>=0||tx.indexOf('masuk')>=0){els[i].click();break;}}},800);" +
                                             "})()",
                                         null
                                     )
