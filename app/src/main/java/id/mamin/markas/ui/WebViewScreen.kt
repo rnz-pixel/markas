@@ -175,8 +175,8 @@ fun WebViewScreen(
                             webView.settings.javaScriptEnabled = true
                             webView.settings.domStorageEnabled = true
                             webView.settings.databaseEnabled = true
-                            webView.settings.loadWithOverviewMode = false
-                            webView.settings.useWideViewPort = false
+                            webView.settings.loadWithOverviewMode = true
+                            webView.settings.useWideViewPort = true
                             webView.settings.textZoom = 100
                             webView.settings.layoutAlgorithm =
                                 WebSettings.LayoutAlgorithm.NORMAL
@@ -185,17 +185,21 @@ fun WebViewScreen(
                             webView.settings.setGeolocationEnabled(true)
                             webView.settings.javaScriptCanOpenWindowsAutomatically = true
                             webView.settings.setSupportMultipleWindows(true)
-                            webView.settings.mediaPlaybackRequiresUserGesture = false
+                            webView.settings.mediaPlaybackRequiresUserGesture = true
                             webView.settings.mixedContentMode =
                                 WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                             // muse.ai renders blank with the default WebView
                             // user agent (contains "; wv"); present as Chrome.
                             // Desktop UA: the mobile landing hero renders
                             // blank in WebView; desktop layout shows login.
-                            webView.settings.userAgentString =
-                                "Mozilla/5.0 (X11; Linux x86_64) " +
-                                "AppleWebKit/537.36 (KHTML, like Gecko) " +
-                                "Chrome/131.0.0.0 Safari/537.36"
+                            // Default mobile UA with WebView tokens
+                            // stripped, so it reads as mobile Chrome.
+                            val defaultUa = webView.settings.userAgentString
+                            if (defaultUa != null) {
+                                webView.settings.userAgentString = defaultUa
+                                    .replace("; wv", "")
+                                    .replace("Version/4.0 ", "")
+                            }
                             if (androidx.webkit.WebViewFeature.isFeatureSupported(
                                     androidx.webkit.WebViewFeature.FORCE_DARK
                                 )
