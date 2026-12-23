@@ -225,6 +225,18 @@ fun WebViewScreen(
                                     progress = 100
                                     firstPageLoaded = true
                                     onWorkingChange(false)
+                                    // muse.ai hero renders blank in some
+                                    // WebViews: force light color scheme and
+                                    // keep popups in this same WebView.
+                                    view?.evaluateJavascript(
+                                        "(function(){" +
+                                            "document.documentElement.style.colorScheme='light';" +
+                                            "var m=document.querySelector('meta[name=color-scheme]');" +
+                                            "if(m)m.setAttribute('content','light');" +
+                                            "window.open=function(u){if(u)location.href=u;return window;};" +
+                                            "})()",
+                                        null
+                                    )
                                 }
 
                                 override fun onReceivedError(
