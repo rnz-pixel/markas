@@ -1,11 +1,16 @@
 package com.markas.app.ui
 
+import android.Manifest
 import android.graphics.Bitmap
+import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -20,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.markas.app.data.AppInfo
+import com.markas.app.data.ApprovalInbox
 import com.markas.app.data.Slot
 import com.markas.app.data.WebProfiles
 
@@ -147,6 +154,7 @@ fun WebViewScreen(
                             webView.settings.useWideViewPort = true
                             webView.settings.builtInZoomControls = true
                             webView.settings.displayZoomControls = false
+                            webView.settings.setGeolocationEnabled(true)
                             // Profile must be set before the first load.
                             WebProfiles.applyProfile(webView, slot.id)
                             webView.webViewClient = object : WebViewClient() {
@@ -175,6 +183,18 @@ fun WebViewScreen(
 
                                 override fun onReceivedTitle(view: WebView?, title: String?) {
                                     pageTitle = title ?: ""
+                                }
+
+                                // Manual approval inbox: never auto-grant.
+                                override fun onPermissionRequest(request: PermissionRequest) {
+                                    ApprovalInbox.enqueueWeb(slot.name, request)
+                                }
+
+                                override fun onGeolocationPermissionsShowPrompt(
+                                    origin: String,
+                                    callback: GeolocationPermissions.Callback
+                                ) {
+                                    ApprovalInbox.enqueueGeo(slot.name, origin, callback)
                                 }
                             }
                             webViewCache[slot.id] = webView
@@ -238,4 +258,88 @@ fun WebViewScreen(
             }
         }
     }
+
+    ApprovalDialog(strings)
+}
+
+@Composable
+private fun ApprovalDialog(strings: Strings) {
+    val item = ApprovalInbox.pending.firstOrNull() ?: return
+    var awaitingRuntime by remember(item.id) { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        if (awaitingRuntime) {
+            awaitingRuntime = false
+            val granted = results.values.all { it }
+            finishApproval(item, granted)
+        }
+    }
+    AnimatedDialog(onDismiss = { finishApproval(item, false) }) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(
+                text = strings.approvalTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = String.format(
+                    strings.approvalBody,
+                    item.origin.ifBlank { item.slotName },
+                    item.resources.joinToString(", ") { friendlyResource(it) }
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(vertical = 12.dp)
+            )
+            Row {
+                TextButton(onClick = { finishApproval(item, false) }) {
+                    Text(strings.deny)
+                }
+                Spacer(Modifier.weight(1f))
+                Button(onClick = {
+                    val runtime = runtimePermissionsFor(item)
+                    if (runtime.isEmpty()) {
+                        finishApproval(item, true)
+                    } else {
+                        awaitingRuntime = true
+                        launcher.launch(runtime.toTypedArray())
+                    }
+                }) {
+                    Text(strings.approve, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+private fun finishApproval(item: ApprovalInbox.Pending, approved: Boolean) {
+    when (item) {
+        is ApprovalInbox.Pending.Web ->
+            if (approved) item.request.grant(item.request.resources)
+            else item.request.deny()
+        is ApprovalInbox.Pending.Geo ->
+            item.callback.invoke(item.origin, approved, false)
+    }
+    ApprovalInbox.resolve(item, approved)
+}
+
+private fun runtimePermissionsFor(item: ApprovalInbox.Pending): List<String> {
+    val perms = mutableListOf<String>()
+    item.resources.forEach { resource ->
+        when (resource) {
+            PermissionRequest.RESOURCE_VIDEO_CAPTURE -> perms.add(Manifest.permission.CAMERA)
+            PermissionRequest.RESOURCE_AUDIO_CAPTURE -> perms.add(Manifest.permission.RECORD_AUDIO)
+            "geolocation" -> perms.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+    return perms.distinct()
+}
+
+private fun friendlyResource(resource: String): String = when (resource) {
+    PermissionRequest.RESOURCE_VIDEO_CAPTURE -> "kamera / camera"
+    PermissionRequest.RESOURCE_AUDIO_CAPTURE -> "mikrofon / microphone"
+    PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID -> "media terproteksi / protected media"
+    PermissionRequest.RESOURCE_MIDI_SYSEX -> "MIDI"
+    "geolocation" -> "lokasi / location"
+    else -> resource
 }
