@@ -45,6 +45,6 @@ data class AppSettings(
 )
 
 object AppInfo {
-    const val VERSION_NAME = "0.5.9"
-    const val HOME_URL = "https://app.muse.ai"
+    const val VERSION_NAME = "0.5.10"
+    const val HOME_URL = "https://muse.ai"
 }
