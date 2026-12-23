@@ -16,6 +16,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Switch
@@ -146,6 +147,54 @@ fun SettingsScreen(
                     enabled = valid && proxy.trim() != settings.globalProxy,
                     modifier = Modifier.padding(top = 8.dp)
                 ) { Text(strings.save, fontWeight = FontWeight.Bold) }
+            }
+        }
+
+        item {
+            SettingsCard(title = strings.warmWebViews) {
+                Text(
+                    text = strings.warmWebViewsDesc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+                // Discord-style stepped slider: 1 - 3 - 5 - unlimited.
+                val stops = listOf(1, 3, 5, 0)
+                val stopIndex = stops.indexOf(settings.warmWebViews)
+                    .takeIf { it >= 0 } ?: 1
+                Slider(
+                    value = stopIndex.toFloat(),
+                    onValueChange = { value ->
+                        val next = stops[value.toInt().coerceIn(0, stops.lastIndex)]
+                        if (next != settings.warmWebViews) {
+                            onSettingsChange(settings.copy(warmWebViews = next))
+                        }
+                    },
+                    valueRange = 0f..3f,
+                    steps = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    stops.forEachIndexed { index, count ->
+                        Text(
+                            text = if (count == 0) strings.unlimited
+                            else count.toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (index == stopIndex) {
+                                FontWeight.Bold
+                            } else {
+                                FontWeight.Normal
+                            },
+                            color = if (index == stopIndex) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         }
 

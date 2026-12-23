@@ -39,7 +39,9 @@ data class AppSettings(
     val keepAlive: Boolean = true,
     val wallpaper: String = "aurora", // aurora | sunset | ocean | mono
     /** Manual proxy for all accounts; blank = direct. Slot proxy wins. */
-    val globalProxy: String = ""
+    val globalProxy: String = "",
+    /** Warm keep-alive WebViews kept in RAM: 1, 3, 5, or 0 = unlimited. */
+    val warmWebViews: Int = 3
 )
 
 object AppInfo {

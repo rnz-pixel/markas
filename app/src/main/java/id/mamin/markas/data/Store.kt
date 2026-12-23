@@ -2,6 +2,7 @@ package com.markas.app.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -28,6 +29,7 @@ class MarkasStore(context: Context) {
         val KEEP_ALIVE = booleanPreferencesKey("keep_alive")
         val WALLPAPER = stringPreferencesKey("wallpaper")
         val GLOBAL_PROXY = stringPreferencesKey("global_proxy")
+        val WARM_WEBVIEWS = intPreferencesKey("warm_webviews")
         val TEAM_SESSION = stringPreferencesKey("team_session_json")
     }
 
@@ -45,7 +47,8 @@ class MarkasStore(context: Context) {
             theme = prefs[Keys.THEME] ?: "dark",
             keepAlive = prefs[Keys.KEEP_ALIVE] ?: true,
             wallpaper = prefs[Keys.WALLPAPER] ?: "aurora",
-            globalProxy = prefs[Keys.GLOBAL_PROXY] ?: ""
+            globalProxy = prefs[Keys.GLOBAL_PROXY] ?: "",
+            warmWebViews = (prefs[Keys.WARM_WEBVIEWS] ?: 3).let { if (it in listOf(1, 3, 5)) it else if (it == 0) 0 else 3 }
         )
     }
 
@@ -77,6 +80,7 @@ class MarkasStore(context: Context) {
             it[Keys.KEEP_ALIVE] = settings.keepAlive
             it[Keys.WALLPAPER] = settings.wallpaper
             it[Keys.GLOBAL_PROXY] = settings.globalProxy
+            it[Keys.WARM_WEBVIEWS] = settings.warmWebViews
         }
     }
 

@@ -62,6 +62,7 @@ fun WebViewScreen(
     strings: Strings,
     keepAlive: Boolean,
     globalProxy: String,
+    warmWebViews: Int,
     webViewCache: MutableMap<String, WebView>,
     onWorkingChange: (Boolean) -> Unit,
     onExit: (durationMs: Long) -> Unit
@@ -147,9 +148,12 @@ fun WebViewScreen(
         Box(modifier = Modifier.weight(1f)) {
             AndroidView(
                 factory = { context ->
-                    val cached = webViewCache[slot.id]
+                    val cached = webViewCache.remove(slot.id)
                     if (cached != null) {
+                        // Re-insert as most-recently-used and wake it up.
+                        webViewCache[slot.id] = cached
                         (cached.parent as? ViewGroup)?.removeView(cached)
+                        cached.onResume()
                         cached
                     } else {
                         WebView(context).also { webView ->
@@ -205,6 +209,17 @@ fun WebViewScreen(
                                 }
                             }
                             webViewCache[slot.id] = webView
+                            // Keep-alive cap from Settings (warmWebViews).
+                            // Evict (destroy) the least recently used ones
+                            // so RAM stays bounded however many slots exist.
+                            while (warmWebViews > 0 && webViewCache.size > warmWebViews) {
+                                val eldestId = webViewCache.keys.first()
+                                if (eldestId == slot.id) break
+                                webViewCache.remove(eldestId)?.let { evicted ->
+                                    (evicted.parent as? ViewGroup)?.removeView(evicted)
+                                    evicted.destroy()
+                                }
+                            }
                             webView.loadUrl(AppInfo.HOME_URL)
                         }
                     }
@@ -216,6 +231,10 @@ fun WebViewScreen(
                         webViewCache.remove(slot.id)
                         (webView.parent as? ViewGroup)?.removeView(webView)
                         webView.destroy()
+                    } else {
+                        // Warm but asleep: pause JS timers/rendering so a
+                        // background slot costs RAM, not CPU/battery.
+                        webView.onPause()
                     }
                 },
                 modifier = Modifier.fillMaxSize()

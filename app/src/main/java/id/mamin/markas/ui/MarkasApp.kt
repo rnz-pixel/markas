@@ -101,7 +101,8 @@ fun MarkasApp(store: MarkasStore) {
     var openSlotId by rememberSaveable { mutableStateOf<String?>(null) }
     val teamRepository = remember(store) { TeamRepository(store) }
     val workingIds = remember { mutableStateListOf<String>() }
-    val webViewCache = remember { mutableMapOf<String, WebView>() }
+    // Insertion-ordered so the oldest keep-alive WebView can be evicted.
+    val webViewCache = remember { LinkedHashMap<String, WebView>() }
 
     fun updateSlots(transform: (List<Slot>) -> List<Slot>) {
         val updated = transform(slots)
@@ -178,6 +179,7 @@ fun MarkasApp(store: MarkasStore) {
                         strings = strings,
                         keepAlive = settings.keepAlive,
                         globalProxy = settings.globalProxy,
+                        warmWebViews = settings.warmWebViews,
                         webViewCache = webViewCache,
                         onWorkingChange = { working ->
                             if (working) {
@@ -432,6 +434,7 @@ fun MarkasApp(store: MarkasStore) {
                                             language = language,
                                             keepAlive = settings.keepAlive,
                         globalProxy = settings.globalProxy,
+                        warmWebViews = settings.warmWebViews,
                                             onKeepAliveChange = { keepAlive ->
                                                 scope.launch {
                                                     store.saveSettings(
