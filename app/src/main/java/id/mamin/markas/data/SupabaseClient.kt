@@ -1,4 +1,4 @@
-package id.mamin.markas.data
+package com.markas.app.data
 
 import java.io.BufferedReader
 import java.io.InputStreamReader

@@ -1,4 +1,4 @@
-package id.mamin.markas.ui
+package com.markas.app.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -55,13 +55,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import id.mamin.markas.data.AppSettings
-import id.mamin.markas.data.BroadcastDraft
-import id.mamin.markas.data.DraftStatus
-import id.mamin.markas.data.MarkasStore
-import id.mamin.markas.data.Slot
-import id.mamin.markas.data.TeamRepository
-import id.mamin.markas.data.WebProfiles
+import com.markas.app.data.AppSettings
+import com.markas.app.data.BroadcastDraft
+import com.markas.app.data.DraftStatus
+import com.markas.app.data.MarkasStore
+import com.markas.app.data.Slot
+import com.markas.app.data.TeamRepository
+import com.markas.app.data.WebProfiles
 import java.util.UUID
 import kotlinx.coroutines.launch
 

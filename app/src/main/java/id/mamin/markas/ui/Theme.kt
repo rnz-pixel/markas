@@ -1,4 +1,4 @@
-package id.mamin.markas.ui
+package com.markas.app.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FiniteAnimationSpec

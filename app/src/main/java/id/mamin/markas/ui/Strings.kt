@@ -1,4 +1,4 @@
-package id.mamin.markas.ui
+package com.markas.app.ui
 
 /**
  * UI strings in code (not resources) so the language toggle applies instantly.
@@ -169,6 +169,10 @@ data class Strings(
     val updateAvailable: String,
     val updateFailed: String,
     val openRelease: String,
+    val downloadUpdate: String,
+    val downloadingUpdate: String,
+    val installUpdate: String,
+    val updateDownloadFailed: String,
     val addedBy: String,
     val addAccount: String,
     val addAccountSubtitle: String,
@@ -347,6 +351,10 @@ private val IndonesianStrings = Strings(
     updateAvailable = "Versi baru tersedia: %s",
     updateFailed = "Gagal memeriksa update. Coba lagi nanti.",
     openRelease = "Buka rilis",
+    downloadUpdate = "Unduh & pasang",
+    downloadingUpdate = "Mengunduh… %d%%",
+    installUpdate = "Pasang sekarang",
+    updateDownloadFailed = "Unduhan gagal atau checksum tidak cocok. Coba lagi.",
     addedBy = "Ditambah oleh %s",
     addAccount = "Tambahkan Akun",
     addAccountSubtitle = "Ketuk untuk masuk akun baru",
@@ -522,6 +530,10 @@ private val EnglishStrings = Strings(
     updateAvailable = "New version available: %s",
     updateFailed = "Could not check for updates. Try again later.",
     openRelease = "Open release",
+    downloadUpdate = "Download & install",
+    downloadingUpdate = "Downloading… %d%%",
+    installUpdate = "Install now",
+    updateDownloadFailed = "Download failed or checksum mismatch. Try again.",
     addedBy = "Added by %s",
     addAccount = "Add Account",
     addAccountSubtitle = "Tap to sign in a new account",

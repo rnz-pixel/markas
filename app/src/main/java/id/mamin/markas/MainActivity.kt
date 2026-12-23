@@ -1,10 +1,10 @@
-package id.mamin.markas
+package com.markas.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import id.mamin.markas.data.MarkasStore
-import id.mamin.markas.ui.MarkasApp
+import com.markas.app.data.MarkasStore
+import com.markas.app.ui.MarkasApp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

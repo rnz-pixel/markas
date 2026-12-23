@@ -1,4 +1,4 @@
-package id.mamin.markas.data
+package com.markas.app.data
 
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.channels.awaitClose

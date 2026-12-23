@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "id.mamin.markas"
+    namespace = "com.markas.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "id.mamin.markas"
+        applicationId = "com.markas.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
 
         // Team backend (Supabase). The publishable key is public client
         // configuration designed to ship in the app, with row level security

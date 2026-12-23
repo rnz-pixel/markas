@@ -10,7 +10,7 @@ Tim. Dibangun clean-room dengan kode, nama, dan aset sendiri.
 
 ![Preview UI Markas](assets/preview-ui-markas.png)
 
-Package id: `id.mamin.markas` · Versi saat ini: **0.3.0**
+Package id: `com.markas.app` · Versi saat ini: **0.3.0**
 
 ## Fitur
 

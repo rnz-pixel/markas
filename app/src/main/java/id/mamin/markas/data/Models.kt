@@ -1,4 +1,4 @@
-package id.mamin.markas.data
+package com.markas.app.data
 
 /** One isolated account slot. Login itself happens on muse.ai inside the slot. */
 data class Slot(
@@ -39,6 +39,6 @@ data class AppSettings(
 )
 
 object AppInfo {
-    const val VERSION_NAME = "0.4.0"
+    const val VERSION_NAME = "0.4.1"
     const val HOME_URL = "https://muse.ai"
 }

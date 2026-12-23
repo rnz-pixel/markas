@@ -1,4 +1,4 @@
-package id.mamin.markas.ui
+package com.markas.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -37,9 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import id.mamin.markas.data.BroadcastDraft
-import id.mamin.markas.data.DraftStatus
-import id.mamin.markas.data.Slot
+import com.markas.app.data.BroadcastDraft
+import com.markas.app.data.DraftStatus
+import com.markas.app.data.Slot
 
 /**
  * Broadcast = draft queue. Markas prepares the message per slot; the user

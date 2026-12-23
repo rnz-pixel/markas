@@ -1,4 +1,4 @@
-package id.mamin.markas.ui
+package com.markas.app.ui
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateIntAsState
@@ -23,8 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import id.mamin.markas.data.Slot
-import id.mamin.markas.data.status
+import com.markas.app.data.Slot
+import com.markas.app.data.status
 
 /** Local, real statistics only: opens, last opened, time spent per slot. */
 @Composable

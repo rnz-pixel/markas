@@ -1,6 +1,6 @@
-package id.mamin.markas.data
+package com.markas.app.data
 
-import id.mamin.markas.BuildConfig
+import com.markas.app.BuildConfig
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow

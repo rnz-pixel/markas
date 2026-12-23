@@ -1,4 +1,4 @@
-package id.mamin.markas.ui
+package com.markas.app.ui
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
@@ -31,12 +31,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import id.mamin.markas.data.AppInfo
+import com.markas.app.data.AppInfo
 import android.content.Intent
 import android.net.Uri
-import id.mamin.markas.data.AppSettings
-import id.mamin.markas.data.LatestRelease
-import id.mamin.markas.data.UpdateChecker
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
+import com.markas.app.data.AppSettings
+import com.markas.app.data.LatestRelease
+import com.markas.app.data.UpdateChecker
 import kotlinx.coroutines.launch
 
 @Composable
@@ -216,6 +219,10 @@ private fun UpdateCheck(strings: Strings) {
     var checking by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<LatestRelease?>(null) }
     var failed by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0f) }
+    var downloaded by remember { mutableStateOf<File?>(null) }
+    var downloadFailed by remember { mutableStateOf(false) }
 
     Column {
         Button(
@@ -258,6 +265,54 @@ private fun UpdateCheck(strings: Strings) {
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 8.dp)
                 )
+                if (latest.apkUrl != null) {
+                    val ready = downloaded
+                    Button(
+                        onClick = {
+                            if (ready != null) {
+                                installApk(context, ready)
+                            } else {
+                                scope.launch {
+                                    downloading = true
+                                    downloadFailed = false
+                                    progress = 0f
+                                    val file = UpdateChecker.downloadApk(
+                                        context, latest
+                                    ) { progress = it }
+                                    if (file == null) {
+                                        downloadFailed = true
+                                    } else {
+                                        downloaded = file
+                                        installApk(context, file)
+                                    }
+                                    downloading = false
+                                }
+                            }
+                        },
+                        enabled = !downloading,
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                downloading -> String.format(
+                                    strings.downloadingUpdate,
+                                    (progress * 100).toInt()
+                                )
+                                ready != null -> strings.installUpdate
+                                else -> strings.downloadUpdate
+                            },
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (downloadFailed) {
+                        Text(
+                            text = strings.updateDownloadFailed,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
                 TextButton(
                     onClick = {
                         context.startActivity(
@@ -276,4 +331,29 @@ private fun UpdateCheck(strings: Strings) {
             )
         }
     }
+}
+
+
+private fun installApk(context: android.content.Context, file: File) {
+    if (!context.packageManager.canRequestPackageInstalls()) {
+        context.startActivity(
+            Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:" + context.packageName)
+            )
+        )
+        return
+    }
+    val uri = FileProvider.getUriForFile(
+        context,
+        context.packageName + ".fileprovider",
+        file
+    )
+    context.startActivity(
+        Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    )
 }

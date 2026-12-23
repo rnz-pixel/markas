@@ -1,4 +1,4 @@
-package id.mamin.markas.ui
+package com.markas.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -50,13 +50,13 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import id.mamin.markas.data.ChatMessage
-import id.mamin.markas.data.Team
-import id.mamin.markas.data.TeamMember
-import id.mamin.markas.data.TeamRepository
-import id.mamin.markas.data.TeamResult
-import id.mamin.markas.data.TeamRoom
-import id.mamin.markas.data.TeamSession
+import com.markas.app.data.ChatMessage
+import com.markas.app.data.Team
+import com.markas.app.data.TeamMember
+import com.markas.app.data.TeamRepository
+import com.markas.app.data.TeamResult
+import com.markas.app.data.TeamRoom
+import com.markas.app.data.TeamSession
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone

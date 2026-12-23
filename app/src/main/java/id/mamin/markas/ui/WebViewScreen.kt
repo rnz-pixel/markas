@@ -1,4 +1,4 @@
-package id.mamin.markas.ui
+package com.markas.app.ui
 
 import android.graphics.Bitmap
 import android.view.ViewGroup
@@ -36,9 +36,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import id.mamin.markas.data.AppInfo
-import id.mamin.markas.data.Slot
-import id.mamin.markas.data.WebProfiles
+import com.markas.app.data.AppInfo
+import com.markas.app.data.Slot
+import com.markas.app.data.WebProfiles
 
 /**
  * Full-screen muse.ai inside one slot.

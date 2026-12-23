@@ -1,4 +1,4 @@
-package id.mamin.markas.ui
+package com.markas.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -43,9 +43,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.mamin.markas.data.Slot
-import id.mamin.markas.data.SlotStatus
-import id.mamin.markas.data.status
+import com.markas.app.data.Slot
+import com.markas.app.data.SlotStatus
+import com.markas.app.data.status
 
 @Composable
 fun AccountsScreen(

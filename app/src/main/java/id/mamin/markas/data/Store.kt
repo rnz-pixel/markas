@@ -1,4 +1,4 @@
-package id.mamin.markas.data
+package com.markas.app.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey

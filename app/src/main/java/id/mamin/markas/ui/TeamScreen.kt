@@ -1,4 +1,4 @@
-package id.mamin.markas.ui
+package com.markas.app.ui
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
@@ -55,15 +55,15 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.mamin.markas.data.ContentStockItem
-import id.mamin.markas.data.Team
-import id.mamin.markas.data.TeamErrorKind
-import id.mamin.markas.data.TeamMember
-import id.mamin.markas.data.TeamRepository
-import id.mamin.markas.data.TeamResult
-import id.mamin.markas.data.TeamRoom
-import id.mamin.markas.data.TeamSession
-import id.mamin.markas.data.TeamSkill
+import com.markas.app.data.ContentStockItem
+import com.markas.app.data.Team
+import com.markas.app.data.TeamErrorKind
+import com.markas.app.data.TeamMember
+import com.markas.app.data.TeamRepository
+import com.markas.app.data.TeamResult
+import com.markas.app.data.TeamRoom
+import com.markas.app.data.TeamSession
+import com.markas.app.data.TeamSkill
 import kotlinx.coroutines.launch
 
 private enum class TeamStage { LOADING, NOT_CONFIGURED, AUTH, TEAMS, DETAIL }

@@ -1,4 +1,4 @@
-package id.mamin.markas.data
+package com.markas.app.data
 
 import android.webkit.CookieManager
 import android.webkit.WebStorage

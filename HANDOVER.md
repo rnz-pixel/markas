@@ -2,7 +2,7 @@
 
 ## Ringkasan
 Markas adalah aplikasi Android multi-akun Muse (Kotlin + Jetpack Compose),
-package `id.mamin.markas`, versi 0.3.0 (versionCode 3). Repo:
+package `com.markas.app`, versi 0.3.0 (versionCode 3). Repo:
 https://github.com/rnz-pixel/markas — rilis v0.3.0:
 https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 
@@ -100,6 +100,6 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - APK hasil build dikirim langsung ke pemilik, bukan disuruh unduh sendiri.
 
 ## Struktur penting
-- app/src/main/java/id/mamin/markas/ — MainActivity, data/, ui/
+- app/src/main/java/id/mamin/markas/ (package com.markas.app) — MainActivity, data/, ui/
 - docs/ARCHITECTURE.md, docs/ROADMAP.md
 - assets/ logo dan preview UI

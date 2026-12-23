@@ -1,4 +1,4 @@
-package id.mamin.markas.data
+package com.markas.app.data
 
 /**
  * Team feature models (Supabase backend). These are separate from the local

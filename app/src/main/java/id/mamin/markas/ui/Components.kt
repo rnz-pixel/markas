@@ -1,4 +1,4 @@
-package id.mamin.markas.ui
+package com.markas.app.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -56,8 +56,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import id.mamin.markas.data.Slot
-import id.mamin.markas.data.SlotStatus
+import com.markas.app.data.Slot
+import com.markas.app.data.SlotStatus
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
