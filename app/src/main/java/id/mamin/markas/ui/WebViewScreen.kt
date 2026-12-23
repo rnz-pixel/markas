@@ -168,7 +168,7 @@ fun WebViewScreen(
                         cached
                     } else {
                         WebView(context).also { webView ->
-                            webView.setBackgroundColor(0xFF070408.toInt())
+                            webView.setBackgroundColor(android.graphics.Color.WHITE)
                             webView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                             webView.settings.allowContentAccess = true
                             webView.settings.allowFileAccess = true
