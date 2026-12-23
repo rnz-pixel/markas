@@ -433,8 +433,6 @@ fun MarkasApp(store: MarkasStore) {
                                             strings = s,
                                             language = language,
                                             keepAlive = settings.keepAlive,
-                        globalProxy = settings.globalProxy,
-                        warmWebViews = settings.warmWebViews,
                                             onKeepAliveChange = { keepAlive ->
                                                 scope.launch {
                                                     store.saveSettings(
