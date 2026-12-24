@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -519,7 +520,7 @@ private fun MarkasBottomBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .androidx.compose.foundation.layout.navigationBarsPadding()
+            .navigationBarsPadding()
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         BoxWithConstraints(

@@ -7,6 +7,7 @@ import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,7 +51,6 @@ class SlotActivity : ComponentActivity() {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .androidx.compose.foundation.layout
                             .safeDrawingPadding()
                     ) {
                     if (slot != null) {
