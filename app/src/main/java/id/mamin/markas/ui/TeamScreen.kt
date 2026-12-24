@@ -240,6 +240,10 @@ fun TeamScreen(
     val chatTeam = selectedTeam
     val chatSession = session
     if (chatRoom != null && chatTeam != null && chatSession != null) {
+        androidx.activity.compose.BackHandler {
+            selectedRoom = null
+            loadRooms(chatTeam)
+        }
         RoomChatScreen(
             strings = strings,
             repository = repository,
@@ -252,6 +256,12 @@ fun TeamScreen(
             }
         )
         return
+    }
+
+    androidx.activity.compose.BackHandler(
+        enabled = selectedTeam != null
+    ) {
+        selectedTeam = null
     }
 
     val stage = when {

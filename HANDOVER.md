@@ -149,3 +149,8 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   dan IP asli tidak bocor. Referensi launcher diperbarui tiap komposisi
   lewat SlotChooserHolder karena WebView dipakai ulang. Tes: lampirkan
   foto di chat Muse, download satu file.
+
+- Tombol back keluar app fix 2026-12-24 (v0.5.21): BackHandler di
+  MarkasApp menutup overlay Tim/Broadcast; di TeamScreen, back dari chat
+  kembali ke detail tim (termasuk loadRooms), back dari detail kembali
+  ke daftar tim. Handler lebih dalam menang.

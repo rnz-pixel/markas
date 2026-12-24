@@ -98,6 +98,14 @@ fun MarkasApp(store: MarkasStore) {
     }
     var overlayOrdinal by rememberSaveable { mutableStateOf(Overlay.NONE.ordinal) }
     val overlay = Overlay.entries[overlayOrdinal]
+
+    // Hardware back closes the overlay instead of leaving the app.
+    // Deeper handlers (team chat/detail) are registered later and win.
+    androidx.activity.compose.BackHandler(
+        enabled = overlay != Overlay.NONE
+    ) {
+        overlayOrdinal = Overlay.NONE.ordinal
+    }
     var openSlotId by rememberSaveable { mutableStateOf<String?>(null) }
     val teamRepository = remember(store) { TeamRepository(store) }
     val workingIds = remember { mutableStateListOf<String>() }
