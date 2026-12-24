@@ -158,3 +158,12 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - Jam chat tim kelebihan fix 2026-12-24 (v0.5.22): formatMessageTime
   memakai java.time.OffsetDateTime (SSS... mikrodetik tidak lagi dibaca
   milidetik), fallback substringAfter('T').take(5).
+
+- Tiga fix slot 2026-12-24 (v0.5.23, satu file WebViewScreen):
+  onRenderProcessGone membuang WebView mati dari cache, destroy, return
+  true, pesan + Muat ulang membuat WebView baru; SlotActivity dibungkus
+  MarkasBackground(wallpaper) dan overlay loading/error berlatar solid
+  agar tema terang terbaca; kedua client dipasang ulang tiap WebView
+  dipakai termasuk dari cache (progress/judul dari webView), WebView
+  dibuat dengan MutableContextWrapper dan baseContext diganti saat
+  dipakai ulang.
