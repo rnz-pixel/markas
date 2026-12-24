@@ -114,3 +114,10 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   menyimpan ID ke pending_profile_deletions (DataStore); MainActivity
   menghapus profil itu di awal launch berikutnya sebelum slot dibuka.
   Tes: login, Reset, buka lagi harus minta login.
+
+- Proxy per akun tidak tersimpan fix 2026-12-24 (v0.5.17): dialog edit
+  memanggil onProxyChange lalu onConfirm berurutan, keduanya menghitung
+  dari list lama sehingga simpan nama menimpa simpan proxy. Sekarang
+  MarkasStore.updateSlots(transform) membaca-mengubah-menulis di dalam
+  satu dataStore.edit; dipakai updateSlots() MarkasApp dan onExit
+  SlotActivity. Tes: isi proxy slot, Simpan, buka edit lagi, proxy ada.

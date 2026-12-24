@@ -105,8 +105,7 @@ fun MarkasApp(store: MarkasStore) {
     val webViewCache = remember { LinkedHashMap<String, WebView>() }
 
     fun updateSlots(transform: (List<Slot>) -> List<Slot>) {
-        val updated = transform(slots)
-        scope.launch { store.saveSlots(updated) }
+        scope.launch { store.updateSlots(transform) }
     }
 
     fun updateDrafts(transform: (List<BroadcastDraft>) -> List<BroadcastDraft>) {

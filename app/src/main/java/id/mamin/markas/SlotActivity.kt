@@ -55,17 +55,18 @@ class SlotActivity : ComponentActivity() {
                             onWorkingChange = {},
                             onExit = { durationMs ->
                                 CoroutineScope(Dispatchers.IO).launch {
-                                    val current = slots.map {
-                                        if (it.id == slot.id) {
-                                            it.copy(
-                                                totalDurationMs =
-                                                    it.totalDurationMs + durationMs
-                                            )
-                                        } else {
-                                            it
+                                    store.updateSlots { current ->
+                                        current.map {
+                                            if (it.id == slot.id) {
+                                                it.copy(
+                                                    totalDurationMs =
+                                                        it.totalDurationMs + durationMs
+                                                )
+                                            } else {
+                                                it
+                                            }
                                         }
                                     }
-                                    store.saveSlots(current)
                                 }
                                 finish()
                             }

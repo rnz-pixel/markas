@@ -92,6 +92,18 @@ class MarkasStore(context: Context) {
         appContext.dataStore.edit { it[Keys.SLOTS] = encodeSlots(slots) }
     }
 
+    /**
+     * Read-modify-write slots inside one DataStore edit, so back-to-back
+     * updates (e.g. proxy then name from the edit dialog) cannot clobber
+     * each other by both computing from a stale list.
+     */
+    suspend fun updateSlots(transform: (List<Slot>) -> List<Slot>) {
+        appContext.dataStore.edit { prefs ->
+            val current = decodeSlots(prefs[Keys.SLOTS])
+            prefs[Keys.SLOTS] = encodeSlots(transform(current))
+        }
+    }
+
     suspend fun saveDrafts(drafts: List<BroadcastDraft>) {
         appContext.dataStore.edit { it[Keys.DRAFTS] = encodeDrafts(drafts) }
     }
