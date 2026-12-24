@@ -85,12 +85,24 @@ class SlotChooserHolder {
     var slotId: String = ""
     var proxyRule: String? = null
     var requestStorage: () -> Unit = {}
+    /** One-time tokens for app-initiated blob downloads. */
+    val pendingBlobTokens: MutableSet<String> =
+        java.util.Collections.synchronizedSet(mutableSetOf())
 }
 
 /** Receives blob: downloads as base64 from injected JS. */
 class BlobDownloadBridge(private val holder: SlotChooserHolder) {
     @android.webkit.JavascriptInterface
-    fun saveBase64(name: String, mime: String, base64: String) {
+    fun saveBase64(
+        token: String,
+        name: String,
+        mime: String,
+        base64: String
+    ) {
+        // Only app-initiated blob downloads carry a one-time token;
+        // arbitrary pages/iframes cannot trigger a save.
+        if (!holder.pendingBlobTokens.remove(token)) return
+        val safeName = java.io.File(name).name.ifBlank { "download" }
         val ctx = holder.context ?: return
         Thread {
             try {
@@ -98,11 +110,11 @@ class BlobDownloadBridge(private val holder: SlotChooserHolder) {
                     base64, android.util.Base64.DEFAULT
                 )
                 val ok = com.markas.app.data.Downloads.saveBytes(
-                    ctx, name, mime, bytes
+                    ctx, safeName, mime, bytes
                 )
-                toast(ctx, ok, name)
+                toast(ctx, ok, safeName)
             } catch (e: Exception) {
-                toast(ctx, false, name)
+                toast(ctx, false, safeName)
             }
         }.start()
     }
@@ -368,10 +380,16 @@ fun WebViewScreen(
                 fileChooserParams: FileChooserParams
             ): Boolean {
                 return try {
-                    chooserHolder.launchChooser(
-                        fileChooserParams.createIntent(),
-                        filePathCallback
-                    )
+                    val intent = fileChooserParams.createIntent()
+                    if (fileChooserParams.mode ==
+                        FileChooserParams.MODE_OPEN_MULTIPLE
+                    ) {
+                        intent.putExtra(
+                            android.content.Intent.EXTRA_ALLOW_MULTIPLE,
+                            true
+                        )
+                    }
+                    chooserHolder.launchChooser(intent, filePathCallback)
                     true
                 } catch (e: Exception) {
                     filePathCallback.onReceiveValue(null)
@@ -482,38 +500,39 @@ fun WebViewScreen(
                         }.start()
                     }
                     else -> {
-                        // Never DownloadManager: it
-                        // bypasses the slot proxy.
-                        Thread {
-                            val cookie = try {
-                                if (androidx.webkit
-                                        .WebViewFeature
-                                        .isFeatureSupported(
-                                            androidx
-                                                .webkit
-                                                .WebViewFeature
-                                                .MULTI_PROFILE
-                                        )
-                                ) {
-                                    androidx.webkit
-                                        .ProfileStore
-                                        .getInstance()
-                                        .getProfile(
-                                            WebProfiles
-                                                .profileName(
-                                                    chooserHolder
-                                                        .slotId
-                                                )
-                                        )?.cookieManager
-                                        ?.getCookie(url)
-                                } else {
-                                    CookieManager
-                                        .getInstance()
-                                        .getCookie(url)
-                                }
-                            } catch (e: Exception) {
-                                null
+                    // Never DownloadManager: it bypasses the slot
+                    // proxy. Cookie (ProfileStore) must be read on
+                    // the UI thread, before starting the Thread.
+                    val cookie = try {
+                            if (androidx.webkit
+                                    .WebViewFeature
+                                    .isFeatureSupported(
+                                        androidx
+                                            .webkit
+                                            .WebViewFeature
+                                            .MULTI_PROFILE
+                                    )
+                            ) {
+                                androidx.webkit
+                                    .ProfileStore
+                                    .getInstance()
+                                    .getProfile(
+                                        WebProfiles
+                                            .profileName(
+                                                chooserHolder
+                                                    .slotId
+                                            )
+                                    )?.cookieManager
+                                    ?.getCookie(url)
+                            } else {
+                                CookieManager
+                                    .getInstance()
+                                    .getCookie(url)
                             }
+                        } catch (e: Exception) {
+                            null
+                        }
+                    Thread {
                             val name = com.markas.app.data
                                 .Downloads.fileName(
                                     url,
@@ -709,9 +728,13 @@ fun WebViewScreen(
                 },
                 update = { webView -> webViewRef = webView },
                 onRelease = { webView ->
-                    webViewRef = null
+                    // A recreated WebView may already be installed;
+                    // only clear references that still point at this one.
+                    if (webViewRef === webView) webViewRef = null
                     if (!keepAlive) {
-                        webViewCache.remove(slot.id)
+                        if (webViewCache[slot.id] === webView) {
+                            webViewCache.remove(slot.id)
+                        }
                         (webView.parent as? ViewGroup)?.removeView(webView)
                         webView.destroy()
                     } else {

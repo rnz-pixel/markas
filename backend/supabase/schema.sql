@@ -117,11 +117,12 @@ create policy teams_delete on public.teams
 -- Membership: members read the roster, owner/admin manage it, users can leave
 drop policy if exists members_select on public.team_members;
 create policy members_select on public.team_members
-  for select to authenticated using (public.is_team_member(team_id));
+  for select to authenticated
+  using (user_id = auth.uid() or public.is_team_member(team_id));
 drop policy if exists members_insert on public.team_members;
 create policy members_insert on public.team_members
   for insert to authenticated with check (
-    user_id = auth.uid()
+    (user_id = auth.uid() and role = 'member')
     or exists (select 1 from public.teams t where t.id = team_id and t.owner_id = auth.uid())
   );
 drop policy if exists members_delete on public.team_members;
@@ -169,4 +170,7 @@ create policy skills_all on public.skills
   with check (public.is_team_member(team_id));
 
 -- Realtime for team chat
-alter publication supabase_realtime add table public.messages;
+do $$ begin
+  alter publication supabase_realtime add table public.messages;
+exception when duplicate_object then null;
+end $$;

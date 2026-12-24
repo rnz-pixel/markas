@@ -64,22 +64,40 @@ object Downloads {
         var connection: HttpURLConnection? = null
         return try {
             val proxy = proxyRule?.let { ProxyManager.javaProxy(it) }
-            val target = URL(url)
-            connection = ((if (proxy != null) {
-                target.openConnection(proxy)
-            } else {
-                target.openConnection()
-            }) as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 60_000
-                if (!userAgent.isNullOrBlank()) {
-                    setRequestProperty("User-Agent", userAgent)
+            var target = URL(url)
+            val originalHost = target.host
+            var redirects = 0
+            while (true) {
+                connection?.disconnect()
+                connection = ((if (proxy != null) {
+                    target.openConnection(proxy)
+                } else {
+                    target.openConnection()
+                }) as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 60_000
+                    instanceFollowRedirects = false
+                    if (!userAgent.isNullOrBlank()) {
+                        setRequestProperty("User-Agent", userAgent)
+                    }
+                    // Cookies never follow a redirect to another host.
+                    if (!cookie.isNullOrBlank() &&
+                        target.host.equals(originalHost, ignoreCase = true)
+                    ) {
+                        setRequestProperty("Cookie", cookie)
+                    }
                 }
-                if (!cookie.isNullOrBlank()) {
-                    setRequestProperty("Cookie", cookie)
+                val code = connection.responseCode
+                if (code in 300..399) {
+                    val location = connection.getHeaderField("Location")
+                        ?: return false
+                    if (++redirects > 5) return false
+                    target = URL(target, location)
+                    continue
                 }
+                if (code !in 200..299) return false
+                break
             }
-            if (connection.responseCode !in 200..299) return false
             val name = fileName(url, contentDisposition, mime)
             val out = openOutput(context, name, mime) ?: return false
             out.use { output ->

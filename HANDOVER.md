@@ -183,3 +183,12 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   tanpa proxy ke pakai proxy (liveSlotRules.containsKey dicek sebelum
   enforceProxyThen). Tes: buka slot tanpa proxy, isi proxy dari app
   utama, buka slot lagi, harus reload lewat proxy.
+
+- Download hardening + back slot + schema 2026-12-24 (v0.5.26): cookie
+  diambil di UI thread sebelum Thread; saveBase64 hanya token acak
+  sekali pakai, nama file File(name).name; redirect manual, cookie tidak
+  ikut domain lain; MODE_OPEN_MULTIPLE menambah EXTRA_ALLOW_MULTIPLE.
+  onRelease hanya membersihkan webViewRef/cache bila === WebView itu.
+  schema.sql: members_select/insert diperketat, alter publication
+  dibungkus do/exception duplicate_object (file saja, tidak dijalankan
+  ke database live).
