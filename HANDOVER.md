@@ -175,3 +175,11 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   edge-to-edge Android 15+: safeDrawingPadding di SlotActivity,
   navigationBarsPadding di MarkasBottomBar, ACCESS_COARSE_LOCATION
   diminta bareng FINE (inset nol di Android <=14, tanpa jarak dobel).
+
+- Proxy baru tidak kepakai di window terbuka fix 2026-12-24 (v0.5.25):
+  DisposableEffect ON_RESUME kini ber-key rule efektif
+  (DisposableEffect(lifecycleOwner, slot.id, rule)) agar observer tidak
+  memegang slot.proxy/globalProxy lama; reload juga saat berubah dari
+  tanpa proxy ke pakai proxy (liveSlotRules.containsKey dicek sebelum
+  enforceProxyThen). Tes: buka slot tanpa proxy, isi proxy dari app
+  utama, buka slot lagi, harus reload lewat proxy.

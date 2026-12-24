@@ -247,7 +247,10 @@ fun WebViewScreen(
     }
 
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    androidx.compose.runtime.DisposableEffect(lifecycleOwner, slot.id) {
+    val rule = ProxyManager.effectiveRule(slot.proxy, globalProxy)
+    androidx.compose.runtime.DisposableEffect(
+        lifecycleOwner, slot.id, rule
+    ) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 // Evicted while another slot was in front: recreate.
@@ -255,13 +258,14 @@ fun WebViewScreen(
                     generation = SlotWebViewGenerations.of(slot.id)
                 }
                 val previousRule = ProxyManager.liveSlotRules[slot.id]
-                val rule = ProxyManager.effectiveRule(slot.proxy, globalProxy)
+                val hadRule = ProxyManager.liveSlotRules
+                    .containsKey(slot.id)
                 enforceProxyThen {
                     webViewRef?.let { webView ->
                         when {
                             webView.url == null ->
                                 webView.loadUrl(AppInfo.HOME_URL)
-                            previousRule != null && previousRule != rule ->
+                            hadRule && previousRule != rule ->
                                 webView.reload()
                         }
                     }
