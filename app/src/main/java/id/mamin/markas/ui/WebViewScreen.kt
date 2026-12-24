@@ -75,6 +75,51 @@ object SlotWebViewGenerations {
     }
 }
 
+/** Mutable references refreshed every composition for reused WebViews. */
+class SlotChooserHolder {
+    var launchChooser: (
+        android.content.Intent,
+        android.webkit.ValueCallback<Array<Uri>>
+    ) -> Unit = { _, callback -> callback.onReceiveValue(null) }
+    var context: android.content.Context? = null
+    var slotId: String = ""
+    var proxyRule: String? = null
+    var requestStorage: () -> Unit = {}
+}
+
+/** Receives blob: downloads as base64 from injected JS. */
+class BlobDownloadBridge(private val holder: SlotChooserHolder) {
+    @android.webkit.JavascriptInterface
+    fun saveBase64(name: String, mime: String, base64: String) {
+        val ctx = holder.context ?: return
+        Thread {
+            try {
+                val bytes = android.util.Base64.decode(
+                    base64, android.util.Base64.DEFAULT
+                )
+                val ok = com.markas.app.data.Downloads.saveBytes(
+                    ctx, name, mime, bytes
+                )
+                toast(ctx, ok, name)
+            } catch (e: Exception) {
+                toast(ctx, false, name)
+            }
+        }.start()
+    }
+
+    companion object {
+        fun toast(ctx: android.content.Context, ok: Boolean, name: String) {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(
+                    ctx,
+                    if (ok) "Terunduh: $name" else "Download gagal: $name",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+}
+
 @Composable
 fun WebViewScreen(
     slot: Slot,
@@ -121,6 +166,66 @@ fun WebViewScreen(
             context, slot.proxy, globalProxy
         ) { action() }
         proxyUnsupported = !ok
+    }
+
+    // File chooser + download plumbing. The WebView is reused across
+    // compositions, so its clients capture this holder and every
+    // composition refreshes the references inside it.
+    val chooserHolder = remember(slot.id) { SlotChooserHolder() }
+    var fileCallback by remember(slot.id) {
+        mutableStateOf<android.webkit.ValueCallback<Array<Uri>>?>(null)
+    }
+    val fileLauncher = rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts
+            .StartActivityForResult()
+    ) { result ->
+        val callback = fileCallback
+        fileCallback = null
+        if (callback != null) {
+            val uris = mutableListOf<Uri>()
+            val data = result.data
+            if (result.resultCode == android.app.Activity.RESULT_OK &&
+                data != null
+            ) {
+                data.data?.let { uris.add(it) }
+                val clip = data.clipData
+                if (clip != null) {
+                    for (i in 0 until clip.itemCount) {
+                        clip.getItemAt(i).uri?.let { uri ->
+                            if (uri !in uris) uris.add(uri)
+                        }
+                    }
+                }
+            }
+            callback.onReceiveValue(
+                if (uris.isEmpty()) null else uris.toTypedArray()
+            )
+        }
+    }
+    val storageLauncher = rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts
+            .RequestPermission()
+    ) { }
+    chooserHolder.launchChooser = { intent, callback ->
+        fileCallback?.onReceiveValue(null)
+        fileCallback = callback
+        try {
+            fileLauncher.launch(intent)
+        } catch (e: Exception) {
+            fileCallback = null
+            callback.onReceiveValue(null)
+        }
+    }
+    chooserHolder.context = context
+    chooserHolder.slotId = slot.id
+    chooserHolder.proxyRule =
+        ProxyManager.effectiveRule(slot.proxy, globalProxy)
+    chooserHolder.requestStorage = {
+        if (android.os.Build.VERSION.SDK_INT <= 28) {
+            storageLauncher.launch(
+                android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+            )
+        }
     }
 
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -348,6 +453,24 @@ fun WebViewScreen(
                                     pageTitle = title ?: ""
                                 }
 
+                                override fun onShowFileChooser(
+                                    webView: WebView?,
+                                    filePathCallback:
+                                        android.webkit.ValueCallback<Array<Uri>>,
+                                    fileChooserParams: FileChooserParams
+                                ): Boolean {
+                                    return try {
+                                        chooserHolder.launchChooser(
+                                            fileChooserParams.createIntent(),
+                                            filePathCallback
+                                        )
+                                        true
+                                    } catch (e: Exception) {
+                                        filePathCallback.onReceiveValue(null)
+                                        false
+                                    }
+                                }
+
                                 // Manual approval inbox: never auto-grant.
                                 override fun onPermissionRequest(request: PermissionRequest) {
                                     ApprovalInbox.enqueueWeb(slot.name, request)
@@ -358,6 +481,150 @@ fun WebViewScreen(
                                     callback: GeolocationPermissions.Callback
                                 ) {
                                     ApprovalInbox.enqueueGeo(slot.name, origin, callback)
+                                }
+                            }
+                            webView.addJavascriptInterface(
+                                BlobDownloadBridge(chooserHolder),
+                                "MarkasDownloads"
+                            )
+                            webView.setDownloadListener {
+                                    url, userAgent, contentDisposition,
+                                    mime, _ ->
+                                val ctx = chooserHolder.context
+                                if (ctx != null && url != null) {
+                                    chooserHolder.requestStorage()
+                                    when {
+                                        url.startsWith("blob:") -> {
+                                            val name = com.markas.app.data
+                                                .Downloads.fileName(
+                                                    url, contentDisposition,
+                                                    mime
+                                                )
+                                            webView.evaluateJavascript(
+                                                "(async()=>{try{" +
+                                                    "const r=await fetch(" +
+                                                    org.json.JSONObject
+                                                        .quote(url) +
+                                                    ");const b=await " +
+                                                    "r.blob();const rd=" +
+                                                    "new FileReader();" +
+                                                    "rd.onloadend=()=>{" +
+                                                    "const s=rd.result;" +
+                                                    "MarkasDownloads" +
+                                                    ".saveBase64(" +
+                                                    org.json.JSONObject
+                                                        .quote(name) +
+                                                    "," +
+                                                    org.json.JSONObject
+                                                        .quote(mime ?: "") +
+                                                    ",s.substring(" +
+                                                    "s.indexOf(',')+1));" +
+                                                    "};rd.readAsDataURL(b);" +
+                                                    "}catch(e){}})()",
+                                                null
+                                            )
+                                        }
+                                        url.startsWith("data:") -> {
+                                            Thread {
+                                                try {
+                                                    val comma = url.indexOf(',')
+                                                    val meta = url.substring(
+                                                        5, comma
+                                                    )
+                                                    val payload =
+                                                        url.substring(comma + 1)
+                                                    val bytes = if (
+                                                        meta.endsWith(";base64")
+                                                    ) {
+                                                        android.util.Base64
+                                                            .decode(
+                                                                payload,
+                                                                android.util
+                                                                    .Base64
+                                                                    .DEFAULT
+                                                            )
+                                                    } else {
+                                                        java.net.URLDecoder
+                                                            .decode(
+                                                                payload,
+                                                                "UTF-8"
+                                                            ).toByteArray()
+                                                    }
+                                                    val name = com.markas.app
+                                                        .data.Downloads
+                                                        .fileName(
+                                                            url,
+                                                            contentDisposition,
+                                                            mime
+                                                        )
+                                                    val ok = com.markas.app
+                                                        .data.Downloads
+                                                        .saveBytes(
+                                                            ctx, name, mime,
+                                                            bytes
+                                                        )
+                                                    BlobDownloadBridge.toast(
+                                                        ctx, ok, name
+                                                    )
+                                                } catch (e: Exception) {
+                                                    BlobDownloadBridge.toast(
+                                                        ctx, false, "file"
+                                                    )
+                                                }
+                                            }.start()
+                                        }
+                                        else -> {
+                                            // Never DownloadManager: it
+                                            // bypasses the slot proxy.
+                                            Thread {
+                                                val cookie = try {
+                                                    if (androidx.webkit
+                                                            .WebViewFeature
+                                                            .isFeatureSupported(
+                                                                androidx
+                                                                    .webkit
+                                                                    .WebViewFeature
+                                                                    .MULTI_PROFILE
+                                                            )
+                                                    ) {
+                                                        androidx.webkit
+                                                            .ProfileStore
+                                                            .getInstance()
+                                                            .getProfile(
+                                                                WebProfiles
+                                                                    .profileName(
+                                                                        chooserHolder
+                                                                            .slotId
+                                                                    )
+                                                            )?.cookieManager
+                                                            ?.getCookie(url)
+                                                    } else {
+                                                        CookieManager
+                                                            .getInstance()
+                                                            .getCookie(url)
+                                                    }
+                                                } catch (e: Exception) {
+                                                    null
+                                                }
+                                                val name = com.markas.app.data
+                                                    .Downloads.fileName(
+                                                        url,
+                                                        contentDisposition,
+                                                        mime
+                                                    )
+                                                val ok = com.markas.app.data
+                                                    .Downloads.downloadHttp(
+                                                        ctx, url, userAgent,
+                                                        contentDisposition,
+                                                        mime, cookie,
+                                                        chooserHolder.proxyRule
+                                                    )
+                                                BlobDownloadBridge.toast(
+                                                    ctx, ok, name
+                                                )
+                                            }.start()
+                                        }
+                                    }
                                 }
                             }
                             webViewCache[slot.id] = webView

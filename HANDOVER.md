@@ -139,3 +139,13 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   membuat WebView baru otomatis. Tombol Muat ulang membuat ulang bila
   WebView sudah tidak ada. Batas Slot hangat tetap dipatuhi. Tes: Slot
   hangat 1, buka A, buka B, balik A lewat Recents, halaman A tampil.
+
+- Upload/download di muse.ai fix 2026-12-24 (v0.5.20): onShowFileChooser
+  membuka createIntent() via rememberLauncherForActivityResult, callback
+  tepat sekali termasuk batal (null), multi-file dari clipData. Download
+  listener menyimpan http/https ke folder Download dengan cookie profil
+  slot (izin storage Android <=9), blob: via JS bridge base64, data:
+  didekode. Tidak memakai DownloadManager agar proxy slot tetap berlaku
+  dan IP asli tidak bocor. Referensi launcher diperbarui tiap komposisi
+  lewat SlotChooserHolder karena WebView dipakai ulang. Tes: lampirkan
+  foto di chat Muse, download satu file.
