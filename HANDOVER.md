@@ -154,3 +154,7 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   MarkasApp menutup overlay Tim/Broadcast; di TeamScreen, back dari chat
   kembali ke detail tim (termasuk loadRooms), back dari detail kembali
   ke daftar tim. Handler lebih dalam menang.
+
+- Jam chat tim kelebihan fix 2026-12-24 (v0.5.22): formatMessageTime
+  memakai java.time.OffsetDateTime (SSS... mikrodetik tidak lagi dibaca
+  milidetik), fallback substringAfter('T').take(5).

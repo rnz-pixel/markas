@@ -57,9 +57,6 @@ import com.markas.app.data.TeamRepository
 import com.markas.app.data.TeamResult
 import com.markas.app.data.TeamRoom
 import com.markas.app.data.TeamSession
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -499,24 +496,13 @@ private fun highlightedMentions(
 
 /** ISO timestamptz from PostgREST to a local HH:mm label. */
 private fun formatMessageTime(createdAt: String): String {
-    val patterns = listOf(
-        "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX",
-        "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
-        "yyyy-MM-dd'T'HH:mm:ssXXX",
-        "yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'",
-        "yyyy-MM-dd'T'HH:mm:ss'Z'"
-    )
-    for (pattern in patterns) {
-        try {
-            val parser = SimpleDateFormat(pattern, Locale.US)
-            if (pattern.endsWith("'Z'")) parser.timeZone = TimeZone.getTimeZone("UTC")
-            val date = parser.parse(createdAt) ?: continue
-            return SimpleDateFormat("HH:mm", Locale.US).format(date)
-        } catch (e: Exception) {
-            // Try the next shape PostgREST may return.
-        }
+    return try {
+        java.time.OffsetDateTime.parse(createdAt)
+            .atZoneSameInstant(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+    } catch (e: Exception) {
+        createdAt.substringAfter('T').take(5)
     }
-    return createdAt.substringAfter('T').take(5)
 }
 
 private const val POLL_INTERVAL_MS = 15_000L
