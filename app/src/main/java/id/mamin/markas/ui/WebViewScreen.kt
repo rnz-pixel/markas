@@ -62,6 +62,19 @@ import com.markas.app.data.WebProfiles
  * returning to the slot does not reload the page. Nothing here automates
  * sending, clicking, or approving anything inside the page.
  */
+/**
+ * Per-slot WebView generation. Evicting/destroying a slot's WebView bumps
+ * its generation; the slot window keys its AndroidView by it, so coming
+ * back via Recents recreates a fresh WebView instead of showing blank.
+ */
+object SlotWebViewGenerations {
+    private val generations = mutableMapOf<String, Int>()
+    fun of(slotId: String): Int = generations[slotId] ?: 0
+    fun bump(slotId: String) {
+        generations[slotId] = of(slotId) + 1
+    }
+}
+
 @Composable
 fun WebViewScreen(
     slot: Slot,
@@ -82,6 +95,9 @@ fun WebViewScreen(
     val isolated = remember(slot.id) { WebProfiles.isolationSupported() }
     val context = androidx.compose.ui.platform.LocalContext.current
     var proxyUnsupported by remember(slot.id) { mutableStateOf(false) }
+    var generation by remember(slot.id) {
+        mutableIntStateOf(SlotWebViewGenerations.of(slot.id))
+    }
 
     // ProxyController is process-wide: live WebViews must all share one
     // proxy. On open/resume, destroy other slots' WebViews whose proxy
@@ -96,6 +112,7 @@ fun WebViewScreen(
                     (other.parent as? ViewGroup)?.removeView(other)
                     other.destroy()
                 }
+                SlotWebViewGenerations.bump(otherId)
                 ProxyManager.liveSlotRules.remove(otherId)
             }
         }
@@ -110,6 +127,10 @@ fun WebViewScreen(
     androidx.compose.runtime.DisposableEffect(lifecycleOwner, slot.id) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                // Evicted while another slot was in front: recreate.
+                if (!webViewCache.containsKey(slot.id)) {
+                    generation = SlotWebViewGenerations.of(slot.id)
+                }
                 val previousRule = ProxyManager.liveSlotRules[slot.id]
                 val rule = ProxyManager.effectiveRule(slot.proxy, globalProxy)
                 enforceProxyThen {
@@ -188,7 +209,15 @@ fun WebViewScreen(
             TextButton(onClick = { openCustomTab(headerContext) }) {
                 Text(strings.openInBrowser)
             }
-            TextButton(onClick = { loadError = null; webViewRef?.reload() }) {
+            TextButton(onClick = {
+                loadError = null
+                if (webViewRef == null || !webViewCache.containsKey(slot.id)) {
+                    SlotWebViewGenerations.bump(slot.id)
+                    generation = SlotWebViewGenerations.of(slot.id)
+                } else {
+                    webViewRef?.reload()
+                }
+            }) {
                 Text(strings.reload)
             }
         }
@@ -209,6 +238,7 @@ fun WebViewScreen(
         }
 
         Box(modifier = Modifier.weight(1f)) {
+            androidx.compose.runtime.key(generation) {
             AndroidView(
                 factory = { context ->
                     val cached = webViewCache.remove(slot.id)
@@ -341,6 +371,7 @@ fun WebViewScreen(
                                     (evicted.parent as? ViewGroup)?.removeView(evicted)
                                     evicted.destroy()
                                 }
+                                SlotWebViewGenerations.bump(eldestId)
                             }
                             webView.clearCache(true)
                             enforceProxyThen {
@@ -364,6 +395,7 @@ fun WebViewScreen(
                 },
                 modifier = Modifier.fillMaxSize()
             )
+            }
 
             if (loadError != null) {
                 Column(

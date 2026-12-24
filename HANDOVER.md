@@ -130,3 +130,12 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   (ContextCompat.getMainExecutor). Proxy terisi tapi PROXY_OVERRIDE
   tidak didukung: peringatan tampil, halaman tidak dimuat. Cek IP
   memakai java.net.Proxy yang sama bila ada proxy global.
+
+- Slot ke-4 bikin slot ke-1 blank fix 2026-12-24 (v0.5.19): penggusuran
+  cache Slot hangat menghancurkan WebView window slot lain. Sekarang
+  SlotWebViewGenerations menaikkan generasi per slot tiap WebView
+  digusur/dihancurkan (cache hangat maupun proxy beda), AndroidView
+  di-key(generation) dan dicek saat ON_RESUME, jadi balik lewat Recents
+  membuat WebView baru otomatis. Tombol Muat ulang membuat ulang bila
+  WebView sudah tidak ada. Batas Slot hangat tetap dipatuhi. Tes: Slot
+  hangat 1, buka A, buka B, balik A lewat Recents, halaman A tampil.
