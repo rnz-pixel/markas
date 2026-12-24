@@ -868,7 +868,11 @@ private fun runtimePermissionsFor(item: ApprovalInbox.Pending): List<String> {
         when (resource) {
             PermissionRequest.RESOURCE_VIDEO_CAPTURE -> perms.add(Manifest.permission.CAMERA)
             PermissionRequest.RESOURCE_AUDIO_CAPTURE -> perms.add(Manifest.permission.RECORD_AUDIO)
-            "geolocation" -> perms.add(Manifest.permission.ACCESS_FINE_LOCATION)
+            "geolocation" -> {
+                // Android 12+ ignores a lone FINE request.
+                perms.add(Manifest.permission.ACCESS_FINE_LOCATION)
+                perms.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
         }
     }
     return perms.distinct()

@@ -108,7 +108,7 @@ fun MarkasApp(store: MarkasStore) {
     }
     var openSlotId by rememberSaveable { mutableStateOf<String?>(null) }
     val teamRepository = remember(store) { TeamRepository(store) }
-    val workingIds = remember { mutableStateListOf<String>() }
+    val workingIds = WorkingSlots.ids
     // Insertion-ordered so the oldest keep-alive WebView can be evicted.
     val webViewCache = remember { LinkedHashMap<String, WebView>() }
 
@@ -519,6 +519,7 @@ private fun MarkasBottomBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .androidx.compose.foundation.layout.navigationBarsPadding()
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         BoxWithConstraints(

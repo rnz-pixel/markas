@@ -47,6 +47,12 @@ class SlotActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     wallpaper = settings.wallpaper
                 ) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .androidx.compose.foundation.layout
+                            .safeDrawingPadding()
+                    ) {
                     if (slot != null) {
                         WebViewScreen(
                             slot = slot,
@@ -55,7 +61,10 @@ class SlotActivity : ComponentActivity() {
                             globalProxy = settings.globalProxy,
                             warmWebViews = settings.warmWebViews,
                             webViewCache = webViewCache,
-                            onWorkingChange = {},
+                            onWorkingChange = { working ->
+                                com.markas.app.ui.WorkingSlots
+                                    .set(slot.id, working)
+                            },
                             onExit = { durationMs ->
                                 CoroutineScope(Dispatchers.IO).launch {
                                     store.updateSlots { current ->
@@ -71,11 +80,14 @@ class SlotActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                                com.markas.app.ui.WorkingSlots
+                                    .clear(slot.id)
                                 finish()
                             }
                         )
                     } else {
                         Box(Modifier.fillMaxSize())
+                    }
                     }
                 }
             }

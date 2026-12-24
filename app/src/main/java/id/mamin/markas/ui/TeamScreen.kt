@@ -393,7 +393,7 @@ fun TeamScreen(
                             CreateTeamCard(
                                 strings = strings,
                                 busy = busy,
-                                onCreate = { name ->
+                                onCreate = { name, onSuccess ->
                                     scope.launch {
                                         busy = true
                                         infoMessage = null
@@ -403,6 +403,7 @@ fun TeamScreen(
                                                 teams = teams + result.value
                                                 teamsLoaded = true
                                                 selectedTeam = result.value
+                                                onSuccess()
                                                 loadTeamDetail(result.value)
                                             }
                                             is TeamResult.Failure -> showFailure(result)
@@ -414,7 +415,7 @@ fun TeamScreen(
                             JoinTeamCard(
                                 strings = strings,
                                 busy = busy,
-                                onJoin = { teamId ->
+                                onJoin = { teamId, onSuccess ->
                                     scope.launch {
                                         busy = true
                                         infoMessage = null
@@ -426,6 +427,7 @@ fun TeamScreen(
                                                 }
                                                 teamsLoaded = true
                                                 selectedTeam = result.value
+                                                onSuccess()
                                                 loadTeamDetail(result.value)
                                             }
                                             is TeamResult.Failure -> showFailure(result)
@@ -458,7 +460,7 @@ fun TeamScreen(
                                     onRefreshMembers = { loadMembers(team) },
                                     onRefreshRooms = { loadRooms(team) },
                                     onOpenRoom = { room -> selectedRoom = room },
-                                    onCreateRoom = { name ->
+                                    onCreateRoom = { name, onSuccess ->
                                         scope.launch {
                                             roomsBusy = true
                                             infoMessage = null
@@ -470,6 +472,7 @@ fun TeamScreen(
                                                     errorMessage = null
                                                     rooms = rooms + result.value
                                                     roomsLoaded = true
+                                                    onSuccess()
                                                     selectedRoom = result.value
                                                 }
                                                 is TeamResult.Failure -> showFailure(result)
@@ -478,7 +481,7 @@ fun TeamScreen(
                                         }
                                     },
                                     onRefreshStock = { loadStock(team) },
-                                    onAddStock = { title, body ->
+                                    onAddStock = { title, body, onSuccess ->
                                         scope.launch {
                                             stockBusy = true
                                             infoMessage = null
@@ -490,6 +493,7 @@ fun TeamScreen(
                                                     errorMessage = null
                                                     stock = listOf(result.value) + stock
                                                     stockLoaded = true
+                                                    onSuccess()
                                                 }
                                                 is TeamResult.Failure -> showFailure(result)
                                             }
@@ -514,7 +518,7 @@ fun TeamScreen(
                                         }
                                     },
                                     onRefreshSkills = { loadSkills(team) },
-                                    onAddSkill = { name, description ->
+                                    onAddSkill = { name, description, onSuccess ->
                                         scope.launch {
                                             skillsBusy = true
                                             infoMessage = null
@@ -526,6 +530,7 @@ fun TeamScreen(
                                                     errorMessage = null
                                                     skills = listOf(result.value) + skills
                                                     skillsLoaded = true
+                                                    onSuccess()
                                                 }
                                                 is TeamResult.Failure -> showFailure(result)
                                             }
@@ -883,7 +888,7 @@ private fun TeamRow(strings: Strings, team: Team, onClick: () -> Unit) {
 private fun CreateTeamCard(
     strings: Strings,
     busy: Boolean,
-    onCreate: (String) -> Unit
+    onCreate: (String, () -> Unit) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -907,8 +912,7 @@ private fun CreateTeamCard(
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = {
-                    onCreate(name)
-                    name = ""
+                    onCreate(name) { name = "" }
                 },
                 enabled = !busy && name.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
@@ -923,7 +927,7 @@ private fun CreateTeamCard(
 private fun JoinTeamCard(
     strings: Strings,
     busy: Boolean,
-    onJoin: (String) -> Unit
+    onJoin: (String, () -> Unit) -> Unit
 ) {
     var teamId by remember { mutableStateOf("") }
     GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -947,8 +951,7 @@ private fun JoinTeamCard(
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = {
-                    onJoin(teamId)
-                    teamId = ""
+                    onJoin(teamId) { teamId = "" }
                 },
                 enabled = !busy && teamId.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
@@ -980,12 +983,12 @@ private fun TeamDetail(
     onRefreshMembers: () -> Unit,
     onRefreshRooms: () -> Unit,
     onOpenRoom: (TeamRoom) -> Unit,
-    onCreateRoom: (String) -> Unit,
+    onCreateRoom: (String, () -> Unit) -> Unit,
     onRefreshStock: () -> Unit,
-    onAddStock: (String, String) -> Unit,
+    onAddStock: (String, String, () -> Unit) -> Unit,
     onDeleteStock: (ContentStockItem) -> Unit,
     onRefreshSkills: () -> Unit,
-    onAddSkill: (String, String) -> Unit,
+    onAddSkill: (String, String, () -> Unit) -> Unit,
     onDeleteSkill: (TeamSkill) -> Unit,
     onTransferSkill: (TeamSkill, String?) -> Unit
 ) {
@@ -1460,7 +1463,7 @@ private fun RoomRow(strings: Strings, room: TeamRoom, onClick: () -> Unit) {
 private fun CreateRoomCard(
     strings: Strings,
     busy: Boolean,
-    onCreate: (String) -> Unit
+    onCreate: (String, () -> Unit) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     GlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -1484,8 +1487,7 @@ private fun CreateRoomCard(
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = {
-                    onCreate(name)
-                    name = ""
+                    onCreate(name) { name = "" }
                 },
                 enabled = !busy && name.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
@@ -1574,7 +1576,7 @@ private fun ContentStockRow(
 private fun AddContentStockCard(
     strings: Strings,
     busy: Boolean,
-    onAdd: (String, String) -> Unit
+    onAdd: (String, String, () -> Unit) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
@@ -1609,9 +1611,10 @@ private fun AddContentStockCard(
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = {
-                    onAdd(title, body)
-                    title = ""
-                    body = ""
+                    onAdd(title, body) {
+                        title = ""
+                        body = ""
+                    }
                 },
                 enabled = !busy && title.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
@@ -1700,7 +1703,7 @@ private fun SkillRow(
 private fun AddSkillCard(
     strings: Strings,
     busy: Boolean,
-    onAdd: (String, String) -> Unit
+    onAdd: (String, String, () -> Unit) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
@@ -1735,9 +1738,10 @@ private fun AddSkillCard(
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = {
-                    onAdd(name, description)
-                    name = ""
-                    description = ""
+                    onAdd(name, description) {
+                        name = ""
+                        description = ""
+                    }
                 },
                 enabled = !busy && name.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()

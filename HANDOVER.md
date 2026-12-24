@@ -167,3 +167,11 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   dipakai termasuk dari cache (progress/judul dari webView), WebView
   dibuat dengan MutableContextWrapper dan baseContext diganti saat
   dipakai ulang.
+
+- Antrian fix 2026-12-24 (v0.5.24, digabung karena file yang sama):
+  status Memuat lewat WorkingSlots object bersama (diisi SlotActivity,
+  dibersihkan saat slot ditutup, label Sedang bekerja -> Memuat); input
+  buat/gabung tim, ruangan, stok, skill hanya dikosongkan onSuccess;
+  edge-to-edge Android 15+: safeDrawingPadding di SlotActivity,
+  navigationBarsPadding di MarkasBottomBar, ACCESS_COARSE_LOCATION
+  diminta bareng FINE (inset nol di Android <=14, tanpa jarak dobel).

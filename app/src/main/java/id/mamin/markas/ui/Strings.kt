@@ -229,7 +229,7 @@ private val IndonesianStrings = Strings(
     emptySlotsBody = "Tambah slot pertama, lalu login akun Muse di dalamnya. Tiap slot punya sesi sendiri.",
     statusNotLoggedIn = "Belum login",
     statusActive = "Aktif",
-    statusWorking = "Sedang bekerja",
+    statusWorking = "Memuat",
     lastOpened = "Terakhir dibuka %s",
     neverOpened = "Belum pernah dibuka",
     openedTimes = "Dibuka %s kali",
@@ -404,7 +404,7 @@ private val IndonesianStrings = Strings(
     resetTitle = "Reset slot?",
     resetBody = "Sesi slot \"%s\" ditutup dan data webnya dibersihkan. Slotnya tetap ada, kamu login lagi nanti.",
     activeLastOpened = "Aktif, terakhir %s",
-    workingNow = "Sedang bekerja"
+    workingNow = "Memuat"
 )
 
 private val EnglishStrings = Strings(
@@ -429,7 +429,7 @@ private val EnglishStrings = Strings(
     emptySlotsBody = "Add your first slot, then log in to your Muse account inside it. Each slot keeps its own session.",
     statusNotLoggedIn = "Not logged in",
     statusActive = "Active",
-    statusWorking = "Working",
+    statusWorking = "Loading",
     lastOpened = "Last opened %s",
     neverOpened = "Never opened",
     openedTimes = "Opened %s times",
@@ -604,5 +604,5 @@ private val EnglishStrings = Strings(
     resetTitle = "Reset slot?",
     resetBody = "Slot \"%s\" will be signed out and its web data cleared. The slot stays, you log in again later.",
     activeLastOpened = "Active, last %s",
-    workingNow = "Working now"
+    workingNow = "Loading"
 )
