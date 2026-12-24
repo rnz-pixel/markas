@@ -103,3 +103,14 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - app/src/main/java/id/mamin/markas/ (package com.markas.app) — MainActivity, data/, ui/
 - docs/ARCHITECTURE.md, docs/ROADMAP.md
 - assets/ logo dan preview UI
+
+- Reset/Hapus slot logout fix 2026-12-24 (v0.5.16): WebView dihancurkan
+  dari SlotActivity.webViewCache (bukan cache MarkasApp), task Recents
+  slot ditutup via ActivityManager.appTasks (data markas://slot/<id>,
+  finishAndRemoveTask), data dibersihkan lewat Profile instance
+  (cookieManager.removeAllCookies+flush, webStorage.deleteAllData,
+  geolocationPermissions.clearAll) karena deleteProfile() melempar
+  IllegalStateException saat profil dipakai/sudah dimuat. Hapus slot
+  menyimpan ID ke pending_profile_deletions (DataStore); MainActivity
+  menghapus profil itu di awal launch berikutnya sebelum slot dibuka.
+  Tes: login, Reset, buka lagi harus minta login.

@@ -31,6 +31,7 @@ class MarkasStore(context: Context) {
         val GLOBAL_PROXY = stringPreferencesKey("global_proxy")
         val WARM_WEBVIEWS = intPreferencesKey("warm_webviews")
         val TEAM_SESSION = stringPreferencesKey("team_session_json")
+        val PENDING_PROFILE_DELETIONS = stringPreferencesKey("pending_profile_deletions")
     }
 
     val slots: Flow<List<Slot>> = appContext.dataStore.data.map { prefs ->
@@ -63,6 +64,28 @@ class MarkasStore(context: Context) {
 
     suspend fun clearTeamSession() {
         appContext.dataStore.edit { it.remove(Keys.TEAM_SESSION) }
+    }
+
+    /** Slot IDs whose WebView profile must be deleted next launch. */
+    val pendingProfileDeletions: Flow<List<String>> =
+        appContext.dataStore.data.map { prefs ->
+            prefs[Keys.PENDING_PROFILE_DELETIONS]
+                ?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+        }
+
+    suspend fun addPendingProfileDeletion(slotId: String) {
+        appContext.dataStore.edit { prefs ->
+            val current = prefs[Keys.PENDING_PROFILE_DELETIONS]
+                ?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+            if (slotId !in current) {
+                prefs[Keys.PENDING_PROFILE_DELETIONS] =
+                    (current + slotId).joinToString(",")
+            }
+        }
+    }
+
+    suspend fun clearPendingProfileDeletions() {
+        appContext.dataStore.edit { it.remove(Keys.PENDING_PROFILE_DELETIONS) }
     }
 
     suspend fun saveSlots(slots: List<Slot>) {

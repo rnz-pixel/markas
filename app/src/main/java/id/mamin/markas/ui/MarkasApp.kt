@@ -115,9 +115,29 @@ fun MarkasApp(store: MarkasStore) {
     }
 
     fun destroyCachedWebView(slotId: String) {
+        // The live WebView lives in SlotActivity's cache, not this one.
+        com.markas.app.SlotActivity.webViewCache.remove(slotId)?.let { webView ->
+            webView.clearCache(true)
+            (webView.parent as? ViewGroup)?.removeView(webView)
+            webView.destroy()
+        }
         webViewCache.remove(slotId)?.let { webView ->
             (webView.parent as? ViewGroup)?.removeView(webView)
             webView.destroy()
+        }
+        // Close the slot's Recents task so it cannot reopen logged in.
+        try {
+            val manager = context.getSystemService(
+                android.app.ActivityManager::class.java
+            )
+            manager?.appTasks?.forEach { task ->
+                val data = task.taskInfo.baseIntent.data?.toString()
+                if (data == "markas://slot/$slotId") {
+                    task.finishAndRemoveTask()
+                }
+            }
+        } catch (e: Exception) {
+            // Task cleanup is best-effort; data clearing already ran.
         }
     }
 
@@ -365,6 +385,9 @@ fun MarkasApp(store: MarkasStore) {
                                             onDeleteSlot = { slot ->
                                                 destroyCachedWebView(slot.id)
                                                 WebProfiles.clearSlot(slot.id)
+                                                scope.launch {
+                                                    store.addPendingProfileDeletion(slot.id)
+                                                }
                                                 workingIds.remove(slot.id)
                                                 updateSlots { list ->
                                                     list.filter { it.id != slot.id }

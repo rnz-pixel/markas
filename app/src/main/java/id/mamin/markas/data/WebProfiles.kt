@@ -41,15 +41,20 @@ object WebProfiles {
     }
 
     /**
-     * Clears one slot's web data. With multi-profile this deletes only that
-     * slot's profile. Without it, clearing is global (shared profile), which
-     * the UI warns about before the user confirms.
-     * Returns true when the clear was isolated to this slot.
+     * Clears one slot's web data in place. deleteProfile() throws
+     * IllegalStateException while the profile is in use or was loaded
+     * this process, so logout clears cookies/storage/geolocation on the
+     * live profile instead; profile deletion is deferred to next launch.
      */
     fun clearSlot(slotId: String): Boolean {
         if (isolationSupported()) {
             return try {
-                ProfileStore.getInstance().deleteProfile(profileName(slotId))
+                val profile = ProfileStore.getInstance()
+                    .getProfile(profileName(slotId)) ?: return true
+                profile.cookieManager.removeAllCookies(null)
+                profile.cookieManager.flush()
+                profile.webStorage.deleteAllData()
+                profile.geolocationPermissions.clearAll()
                 true
             } catch (e: Exception) {
                 false
@@ -60,6 +65,17 @@ object WebProfiles {
             CookieManager.getInstance().flush()
             WebStorage.getInstance().deleteAllData()
             false
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Deletes a profile; only safe before any slot opens this launch. */
+    fun deleteProfile(slotId: String): Boolean {
+        if (!isolationSupported()) return true
+        return try {
+            ProfileStore.getInstance().deleteProfile(profileName(slotId))
+            true
         } catch (e: Exception) {
             false
         }
