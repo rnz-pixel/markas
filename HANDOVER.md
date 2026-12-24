@@ -121,3 +121,12 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   MarkasStore.updateSlots(transform) membaca-mengubah-menulis di dalam
   satu dataStore.edit; dipakai updateSlots() MarkasApp dan onExit
   SlotActivity. Tes: isi proxy slot, Simpan, buka edit lagi, proxy ada.
+
+- Proxy nyampur antar akun fix 2026-12-24 (v0.5.18): ProxyController
+  process-wide, jadi WebView hidup bersamaan wajib satu proxy. Saat slot
+  dibuka/ON_RESUME, WebView slot lain berproxy beda dihancurkan (dibuat
+  ulang otomatis saat slotnya dibuka lagi), proxy slot ini diterapkan,
+  loadUrl/reload hanya setelah listener set/clearProxyOverride
+  (ContextCompat.getMainExecutor). Proxy terisi tapi PROXY_OVERRIDE
+  tidak didukung: peringatan tampil, halaman tidak dimuat. Cek IP
+  memakai java.net.Proxy yang sama bila ada proxy global.

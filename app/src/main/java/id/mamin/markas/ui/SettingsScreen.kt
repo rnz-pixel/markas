@@ -290,7 +290,7 @@ fun SettingsScreen(
                                 checking = true
                                 failed = false
                                 val result = com.markas.app.data.IpChecker
-                                    .fetch(context)
+                                    .fetch(context, settings.globalProxy)
                                 if (result == null) failed = true else info = result
                                 checking = false
                             }

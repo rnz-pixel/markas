@@ -3,7 +3,10 @@ package com.markas.app.data
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
-import java.util.concurrent.Executor
+import android.content.Context
+import androidx.core.content.ContextCompat
+import java.net.InetSocketAddress
+import java.net.Proxy
 
 /**
  * Manual proxy support for slot WebViews.
@@ -16,7 +19,8 @@ import java.util.concurrent.Executor
  */
 object ProxyManager {
 
-    private val directExecutor = Executor { it.run() }
+    /** Effective proxy rule each live slot WebView was created under. */
+    val liveSlotRules = mutableMapOf<String, String?>()
 
     fun isValid(raw: String): Boolean = raw.isBlank() || parse(raw) != null
 
@@ -40,21 +44,52 @@ object ProxyManager {
         return "$scheme://$host:$port"
     }
 
-    /** Apply the effective proxy for a slot; returns the applied rule or null for direct. */
-    fun applyForSlot(slotProxy: String, globalProxy: String): String? {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
-            return null
+    fun effectiveRule(slotProxy: String, globalProxy: String): String? =
+        parse(slotProxy) ?: parse(globalProxy)
+
+    fun isSupported(): Boolean =
+        WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
+
+    /**
+     * Applies the slot's effective proxy process-wide and calls [onReady]
+     * only after the override listener fires, so callers load/reload
+     * strictly after the proxy is in place. Returns false when a proxy is
+     * configured but PROXY_OVERRIDE is unsupported (caller must warn and
+     * not load, never silently connect direct).
+     */
+    fun applyForSlot(
+        context: Context,
+        slotProxy: String,
+        globalProxy: String,
+        onReady: () -> Unit
+    ): Boolean {
+        val rule = effectiveRule(slotProxy, globalProxy)
+        if (rule != null && !isSupported()) return false
+        if (!isSupported()) {
+            onReady()
+            return true
         }
-        val rule = parse(slotProxy) ?: parse(globalProxy)
+        val executor = ContextCompat.getMainExecutor(context)
         val controller = ProxyController.getInstance()
         if (rule == null) {
-            controller.clearProxyOverride(directExecutor) {}
+            controller.clearProxyOverride(executor) { onReady() }
         } else {
             val config = ProxyConfig.Builder()
                 .addProxyRule(rule)
                 .build()
-            controller.setProxyOverride(config, directExecutor) {}
+            controller.setProxyOverride(config, executor) { onReady() }
         }
-        return rule
+        return true
+    }
+
+    /** java.net proxy matching a configured rule, for plain HTTP checks. */
+    fun javaProxy(raw: String): Proxy? {
+        val rule = parse(raw) ?: return null
+        val scheme = rule.substringBefore("://")
+        val hostPort = rule.substringAfter("://")
+        val host = hostPort.substringBeforeLast(':')
+        val port = hostPort.substringAfterLast(':').toIntOrNull() ?: return null
+        val type = if (scheme == "socks5") Proxy.Type.SOCKS else Proxy.Type.HTTP
+        return Proxy(type, InetSocketAddress(host, port))
     }
 }

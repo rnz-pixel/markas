@@ -80,10 +80,52 @@ fun WebViewScreen(
     var webViewRef by remember(slot.id) { mutableStateOf<WebView?>(null) }
     var firstPageLoaded by remember(slot.id) { mutableStateOf(webViewCache.containsKey(slot.id)) }
     val isolated = remember(slot.id) { WebProfiles.isolationSupported() }
-    // Effective proxy: slot wins, else global, else direct. Reapplied on
-    // every slot open because ProxyController is process-wide.
-    remember(slot.id, slot.proxy, globalProxy) {
-        ProxyManager.applyForSlot(slot.proxy, globalProxy)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var proxyUnsupported by remember(slot.id) { mutableStateOf(false) }
+
+    // ProxyController is process-wide: live WebViews must all share one
+    // proxy. On open/resume, destroy other slots' WebViews whose proxy
+    // differs (they recreate automatically next time their slot opens),
+    // then apply this slot's proxy and only then load/reload.
+    fun enforceProxyThen(action: () -> Unit) {
+        val rule = ProxyManager.effectiveRule(slot.proxy, globalProxy)
+        val others = webViewCache.keys.filter { it != slot.id }
+        others.forEach { otherId ->
+            if (ProxyManager.liveSlotRules[otherId] != rule) {
+                webViewCache.remove(otherId)?.let { other ->
+                    (other.parent as? ViewGroup)?.removeView(other)
+                    other.destroy()
+                }
+                ProxyManager.liveSlotRules.remove(otherId)
+            }
+        }
+        ProxyManager.liveSlotRules[slot.id] = rule
+        val ok = ProxyManager.applyForSlot(
+            context, slot.proxy, globalProxy
+        ) { action() }
+        proxyUnsupported = !ok
+    }
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, slot.id) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                val previousRule = ProxyManager.liveSlotRules[slot.id]
+                val rule = ProxyManager.effectiveRule(slot.proxy, globalProxy)
+                enforceProxyThen {
+                    webViewRef?.let { webView ->
+                        when {
+                            webView.url == null ->
+                                webView.loadUrl(AppInfo.HOME_URL)
+                            previousRule != null && previousRule != rule ->
+                                webView.reload()
+                        }
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     fun exit() {
@@ -153,6 +195,17 @@ fun WebViewScreen(
 
         if (progress in 1..99) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        if (proxyUnsupported) {
+            Text(
+                text = "Proxy tidak didukung WebView perangkat ini. " +
+                    "Halaman tidak dimuat agar tidak konek langsung " +
+                    "tanpa proxy.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(16.dp)
+            )
         }
 
         Box(modifier = Modifier.weight(1f)) {
@@ -290,7 +343,9 @@ fun WebViewScreen(
                                 }
                             }
                             webView.clearCache(true)
-                            webView.loadUrl(AppInfo.HOME_URL)
+                            enforceProxyThen {
+                                webView.loadUrl(AppInfo.HOME_URL)
+                            }
                         }
                     }
                 },

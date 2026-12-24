@@ -28,12 +28,17 @@ object IpChecker {
         return caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
     }
 
-    suspend fun fetch(context: Context): IpInfo? = withContext(Dispatchers.IO) {
+    suspend fun fetch(context: Context, globalProxy: String = ""): IpInfo? = withContext(Dispatchers.IO) {
         val vpn = isVpnActive(context)
         var connection: HttpURLConnection? = null
         try {
-            connection = (URL("https://ipapi.co/json/")
-                .openConnection() as HttpURLConnection).apply {
+            val proxy = ProxyManager.javaProxy(globalProxy)
+            val url = URL("https://ipapi.co/json/")
+            connection = ((if (proxy != null) {
+                url.openConnection(proxy)
+            } else {
+                url.openConnection()
+            }) as HttpURLConnection).apply {
                 connectTimeout = 10_000
                 readTimeout = 15_000
                 setRequestProperty("User-Agent", "Markas/${AppInfo.VERSION_NAME}")
