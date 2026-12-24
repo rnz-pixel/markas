@@ -133,10 +133,16 @@ create policy members_delete on public.team_members
 
 -- Rooms, messages, stock, skills: team members only
 drop policy if exists rooms_all on public.rooms;
-create policy rooms_all on public.rooms
-  for all to authenticated
-  using (public.is_team_member(team_id))
+drop policy if exists rooms_select on public.rooms;
+create policy rooms_select on public.rooms for select to authenticated
+  using (public.is_team_member(team_id));
+drop policy if exists rooms_insert on public.rooms;
+create policy rooms_insert on public.rooms for insert to authenticated
   with check (public.is_team_member(team_id));
+drop policy if exists rooms_delete on public.rooms;
+create policy rooms_delete on public.rooms for delete to authenticated
+  using (exists (select 1 from public.teams t
+                 where t.id = team_id and t.owner_id = auth.uid()));
 
 drop policy if exists messages_select on public.messages;
 create policy messages_select on public.messages
