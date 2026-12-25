@@ -222,3 +222,7 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   sessionActive=false slot lama, loading ring hanya saat loading,
   menu nutup saat resize/approval, posisi bola per slot, urutan avatar
   stabil, label aksesibilitas, bola langsung muncul dari ukuran layar.
+
+- Audit bola 3 2026-12-25 (v0.5.33): durasi segmen tidak dobel,
+  reload token, drag sinkron + velocity smoothing, warna tema,
+  kode mati dibuang, slotInitials bersama.

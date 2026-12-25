@@ -79,15 +79,17 @@ val avatarPaletteSize: Int get() = AvatarPalette.size
 fun avatarColors(colorIndex: Int): Pair<Color, Color> =
     AvatarPalette[((colorIndex % AvatarPalette.size) + AvatarPalette.size) % AvatarPalette.size]
 
+fun slotInitials(name: String): String = name.trim()
+    .split(Regex("\\s+"))
+    .filter { it.isNotEmpty() }
+    .take(2)
+    .joinToString("") { it.first().uppercaseChar().toString() }
+    .ifEmpty { "?" }
+
 @Composable
 fun SlotAvatar(slot: Slot, size: Dp = 52.dp) {
     val (bg, fg) = avatarColors(slot.colorIndex)
-    val initials = slot.name.trim()
-        .split(Regex("\\s+"))
-        .filter { it.isNotEmpty() }
-        .take(2)
-        .joinToString("") { it.first().uppercaseChar().toString() }
-        .ifEmpty { "?" }
+    val initials = slotInitials(slot.name)
     Box(
         modifier = Modifier
             .size(size)

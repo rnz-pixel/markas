@@ -201,9 +201,8 @@ fun WebViewScreen(
     onOpenSlot: (Slot) -> Unit = {},
     onLeaveSlot: (Long) -> Unit = {}
 ) {
-    val startedAt = remember(slot.id) { System.currentTimeMillis() }
+    var startedAt by remember(slot.id) { mutableStateOf(System.currentTimeMillis()) }
     var progress by remember(slot.id) { mutableIntStateOf(0) }
-    var pageTitle by remember(slot.id) { mutableStateOf("") }
     var loadError by remember(slot.id) { mutableStateOf<String?>(null) }
     var webViewRef by remember(slot.id) { mutableStateOf<WebView?>(null) }
     var firstPageLoaded by remember(slot.id) { mutableStateOf(webViewCache.containsKey(slot.id)) }
@@ -305,6 +304,7 @@ fun WebViewScreen(
     ) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                startedAt = System.currentTimeMillis()
                 // Evicted while another slot was in front: recreate.
                 if (!webViewCache.containsKey(slot.id)) {
                     generation = SlotWebViewGenerations.of(slot.id)
@@ -410,7 +410,6 @@ fun WebViewScreen(
             }
 
             override fun onReceivedTitle(view: WebView?, title: String?) {
-                pageTitle = title ?: ""
             }
 
             override fun onShowFileChooser(
@@ -639,7 +638,6 @@ fun WebViewScreen(
                             ?.baseContext = context
                         installClients(cached)
                         progress = cached.progress
-                        pageTitle = cached.title ?: ""
                         cached.onResume()
                         cached
                     } else {
@@ -867,6 +865,7 @@ fun WebViewScreen(
             onOpenSlot = { other ->
                 onWorkingChange(false)
                 onLeaveSlot(System.currentTimeMillis() - startedAt)
+                startedAt = System.currentTimeMillis()
                 onOpenSlot(other)
             }
         )
@@ -923,6 +922,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
         mutableStateOf(prefs.getFloat("fx_" + slot.id, prefs.getFloat("fx", 1f)) > 0.5f)
     }
     var lastTouch by remember { mutableStateOf(System.currentTimeMillis()) }
+    var reloadToken by remember { mutableIntStateOf(0) }
     val springSpec = androidx.compose.animation.core.spring<Float>(
         dampingRatio = 0.75f, stiffness = 320f
     )
@@ -965,10 +965,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
         }
     }
     val (slotBg, slotFg) = avatarColors(slot.colorIndex)
-    val initials = slot.name.trim().split(Regex("\\s+"))
-        .filter { it.isNotEmpty() }.take(2)
-        .joinToString("") { it.first().uppercaseChar().toString() }
-        .ifEmpty { "?" }
+    val initials = slotInitials(slot.name)
     val spinAnim = remember {
         androidx.compose.animation.core.Animatable(0f)
     }
@@ -1048,7 +1045,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                         }
                         .shadow(8.dp, RoundedCornerShape(24.dp))
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xFF2A1224))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
                 // Items, staggered from p.
                 val labels = listOf("back", "reload", "home")
@@ -1066,12 +1063,15 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                                 }
                                 "reload" -> {
                                     onReload()
+                                    val token = ++reloadToken
                                     scope.launch {
                                         reloadSpin.snapTo(0f)
                                         reloadSpin.animateTo(
                                             360f, tween(450)
                                         )
-                                        onMenuOpenChange(false)
+                                        if (token == reloadToken) {
+                                            onMenuOpenChange(false)
+                                        }
                                     }
                                 }
                                 else -> {
@@ -1184,7 +1184,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                                         }
                                     },
                                     onTap = {
-                                        wake()
+                                        wake(); reloadToken++
                                         if (!menuOpen) {
                                             haptic.performHapticFeedback(
                                                 androidx.compose.ui.hapticfeedback
@@ -1249,10 +1249,15 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                                     change.consume()
                                     val now = System.currentTimeMillis()
                                     val dt = (now - lastT).coerceAtLeast(1)
-                                    vx = drag.x / dt * 1000f
-                                    vy = drag.y / dt * 1000f
+                                    vx = vx * 0.7f +
+                                        drag.x / dt * 1000f * 0.3f
+                                    vy = vy * 0.7f +
+                                        drag.y / dt * 1000f * 0.3f
                                     lastT = now
-                                    scope.launch {
+                                    scope.launch(
+                                        kotlinx.coroutines.Dispatchers
+                                            .Main.immediate
+                                    ) {
                                         posX.snapTo(posX.value + drag.x)
                                         posY.snapTo(posY.value + drag.y)
                                     }
@@ -1276,7 +1281,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                         fun pt(v: Float) = (v - 18f) * unit
                         val r = (36f - 5f * pv) * unit
                         val center = Offset(size.width / 2, size.height / 2)
-                        drawCircle(Color(0xFF47203B), r, center)
+                        drawCircle(slotBg, r, center)
                         drawCircle(
                             brush = Brush.linearGradient(
                                 listOf(
@@ -1311,9 +1316,9 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                         }
                         path.close()
-                        drawPath(path, Color(0xFFFBCFE8))
+                        drawPath(path, slotFg)
                         drawPath(
-                            path, Color(0xFFFBCFE8),
+                            path, slotFg,
                             style = Stroke(1.4f * unit, join = StrokeJoin.Round)
                         )
                     }
