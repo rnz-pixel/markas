@@ -1137,8 +1137,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                         )
                         .size(48.dp)
                         .pointerInput(Unit) {
-                            androidx.compose.foundation.gestures
-                                .detectTapGestures(
+                            detectTapGestures(
                                     onPress = {
                                         wake()
                                         scope.launch {
