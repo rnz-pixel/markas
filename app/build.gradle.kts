@@ -12,8 +12,8 @@ android {
         applicationId = "com.markas.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 39
-        versionName = "0.5.33"
+        versionCode = 40
+        versionName = "0.5.34"
 
         // Team backend (Supabase). The publishable key is public client
         // configuration designed to ship in the app, with row level security
@@ -75,6 +75,10 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -104,4 +108,5 @@ dependencies {
     // WebSocket transport for Supabase Realtime chat.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
 }

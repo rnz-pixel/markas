@@ -141,7 +141,9 @@ class BlobDownloadBridge(private val holder: SlotChooserHolder) {
         if (!holder.pendingBlobTokens.remove(token)) return
         val safeName = java.io.File(name).name.ifBlank { "download" }
         val ctx = holder.context ?: return
-        Thread {
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.Dispatchers.IO
+        ).launch {
             try {
                 val bytes = android.util.Base64.decode(
                     base64, android.util.Base64.DEFAULT
@@ -153,7 +155,7 @@ class BlobDownloadBridge(private val holder: SlotChooserHolder) {
             } catch (e: Exception) {
                 toast(ctx, false, safeName)
             }
-        }.start()
+        }
     }
 
     companion object {
@@ -498,7 +500,9 @@ fun WebViewScreen(
                         )
                     }
                     url.startsWith("data:") -> {
-                        Thread {
+                        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.Dispatchers.IO
+        ).launch {
                             try {
                                 val comma = url.indexOf(',')
                                 val meta = url.substring(
@@ -544,7 +548,7 @@ fun WebViewScreen(
                                     ctx, false, "file"
                                 )
                             }
-                        }.start()
+                        }
                     }
                     else -> {
                     // Never DownloadManager: it bypasses the slot
@@ -579,7 +583,9 @@ fun WebViewScreen(
                         } catch (e: Exception) {
                             null
                         }
-                    Thread {
+                    kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.Dispatchers.IO
+        ).launch {
                             val name = com.markas.app.data
                                 .Downloads.fileName(
                                     url,
@@ -596,7 +602,7 @@ fun WebViewScreen(
                             BlobDownloadBridge.toast(
                                 ctx, ok, name
                             )
-                        }.start()
+                        }
                     }
                 }
             }

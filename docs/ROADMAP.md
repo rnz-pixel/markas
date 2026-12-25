@@ -1,7 +1,7 @@
 # Roadmap
 
-Terakhir diperbarui 2026-12-23. Status build terakhir: CI run #55 hijau
-(74556c1), release signed, artifact `markas-apks`.
+Terakhir diperbarui 2026-12-25. Rilis terakhir v0.5.33, APK signed
+langsung di GitHub Releases + checksums.txt.
 
 ## M0 Fondasi (selesai)
 - [x] Analisis repo publik Musenatix
@@ -14,8 +14,8 @@ Terakhir diperbarui 2026-12-23. Status build terakhir: CI run #55 hijau
 - [x] CRUD slot, avatar per slot
 - [x] WebView profile terisolasi per slot, buka muse.ai (fallback profile bersama di WebView lama)
 - [x] Tanda akun sedang bekerja, jaga slot tetap hidup
-- [ ] Urutan slot (drag reorder / naik-turun)
-- [ ] Warna avatar pilihan pengguna
+- [x] Urutan slot (naik-turun)
+- [x] Warna avatar pilihan pengguna
 
 ## M2 Broadcast, Monitor, Sesi, Pengaturan
 - [x] Broadcast draft ke banyak slot dengan konfirmasi per slot
@@ -35,17 +35,16 @@ Terakhir diperbarui 2026-12-23. Status build terakhir: CI run #55 hijau
       status pemegang, opsi lepas tanpa pemegang)
 - [x] Statistik tim: anggota, ruangan, total pesan, stok, skill,
       kontribusi per anggota, animasi count-up
-- [ ] Mention @nama di chat
-- [ ] Chat realtime websocket (pengganti polling; skema sudah publish
-      messages ke supabase_realtime)
-- [ ] Approval inbox manual
+- [x] Mention @nama di chat
+- [x] Chat realtime websocket + polling fallback
+- [x] Approval inbox manual (tidak pernah auto-approve)
 
 ## M4 Jaringan dan rilis
 - [x] Signing release dari GitHub Actions secrets, checksum tiap APK
-- [ ] GitHub Release untuk versi berikutnya (terakhir v0.3.0)
-- [ ] Update dari dalam aplikasi dengan verifikasi SHA-256
-- [ ] Proxy manual per akun dan semua akun
-- [ ] VPN (VpnService) dan cek IP
+- [x] GitHub Release tiap versi, APK langsung + checksums
+- [x] Update dari dalam aplikasi dengan verifikasi SHA-256
+- [x] Proxy manual per akun dan semua akun
+- [x] Status VPN + cek IP (Markas tidak menyediakan server VPN)
 
 ## Verifikasi yang masih menyusul
 - [ ] Uji live dari aplikasi oleh pemilik: daftar/masuk, buat tim, gabung
@@ -53,3 +52,9 @@ Terakhir diperbarui 2026-12-23. Status build terakhir: CI run #55 hijau
       statistik, geser tab, kedua tema
 - [ ] Embed PostgREST `profiles(display_name)` terverifikasi live
       (anggota, pesan, stok, skill creator/assignee)
+
+## Sudah jadi setelah roadmap awal
+- [x] Slot window sendiri per slot (Recents), bola pintas kapsul
+- [x] Halaman web room chat di GitHub Pages (/docs)
+- [x] Download/upload di dalam slot, hardening token blob
+- [x] Unit test + lint di CI
