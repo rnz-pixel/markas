@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -196,7 +198,8 @@ fun WebViewScreen(
     onWorkingChange: (Boolean) -> Unit,
     onExit: (durationMs: Long) -> Unit,
     otherSlots: List<Slot> = emptyList(),
-    onOpenSlot: (Slot) -> Unit = {}
+    onOpenSlot: (Slot) -> Unit = {},
+    onLeaveSlot: (Long) -> Unit = {}
 ) {
     val startedAt = remember(slot.id) { System.currentTimeMillis() }
     var progress by remember(slot.id) { mutableIntStateOf(0) }
@@ -611,6 +614,9 @@ fun WebViewScreen(
         }
     }
     var menuOpen by remember(slot.id) { mutableStateOf(false) }
+    LaunchedEffect(ApprovalInbox.pending.isNotEmpty()) {
+        if (ApprovalInbox.pending.isNotEmpty()) menuOpen = false
+    }
     BackHandler(enabled = menuOpen) { menuOpen = false }
 
     Box(
@@ -858,7 +864,11 @@ fun WebViewScreen(
                     webViewRef?.loadUrl(AppInfo.HOME_URL)
                 }
             },
-            onOpenSlot = onOpenSlot
+            onOpenSlot = { other ->
+                onWorkingChange(false)
+                onLeaveSlot(System.currentTimeMillis() - startedAt)
+                onOpenSlot(other)
+            }
         )
     }
 
@@ -885,8 +895,13 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
     val prefs = remember {
         context.getSharedPreferences("floating_slot_button", 0)
     }
-    var containerW by remember { mutableIntStateOf(0) }
-    var containerH by remember { mutableIntStateOf(0) }
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    var containerW by remember {
+        mutableIntStateOf(with(density) { config.screenWidthDp.dp.roundToPx() })
+    }
+    var containerH by remember {
+        mutableIntStateOf(with(density) { config.screenHeightDp.dp.roundToPx() })
+    }
     val touchPx = with(density) { 48.dp.roundToPx() }
     val marginPx = with(density) { 12.dp.roundToPx() }
     val cellPx = with(density) { 36.dp.roundToPx() }
@@ -905,7 +920,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
     }
     var placed by remember { mutableStateOf(false) }
     var sideRight by remember {
-        mutableStateOf(prefs.getFloat("fx", 1f) > 0.5f)
+        mutableStateOf(prefs.getFloat("fx_" + slot.id, prefs.getFloat("fx", 1f)) > 0.5f)
     }
     var lastTouch by remember { mutableStateOf(System.currentTimeMillis()) }
     val springSpec = androidx.compose.animation.core.spring<Float>(
@@ -923,9 +938,10 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
         p.animateTo(if (menuOpen) 1f else 0f, springSpec)
     }
     LaunchedEffect(containerW, containerH) {
+        if (placed && menuOpen) onMenuOpenChange(false)
         if (containerW > 0 && containerH > 0 && !placed) {
-            val fx = prefs.getFloat("fx", 1f)
-            val fy = prefs.getFloat("fy", 0.45f)
+            val fx = prefs.getFloat("fx_" + slot.id, prefs.getFloat("fx", 1f))
+            val fy = prefs.getFloat("fy_" + slot.id, prefs.getFloat("fy", 0.45f))
             val maxX = (containerW - touchPx - marginPx)
                 .coerceAtLeast(marginPx)
             val maxY = (containerH - touchPx - marginPx)
@@ -941,8 +957,8 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                 .coerceAtLeast(marginPx)
             val maxY = (containerH - touchPx - marginPx)
                 .coerceAtLeast(marginPx)
-            val fx = prefs.getFloat("fx", 1f)
-            val fy = prefs.getFloat("fy", 0.45f)
+            val fx = prefs.getFloat("fx_" + slot.id, prefs.getFloat("fx", 1f))
+            val fy = prefs.getFloat("fy_" + slot.id, prefs.getFloat("fy", 0.45f))
             posX.snapTo(marginPx + fx * (maxX - marginPx))
             posY.snapTo(marginPx + fy * (maxY - marginPx))
             sideRight = fx > 0.5f
@@ -953,15 +969,22 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
         .filter { it.isNotEmpty() }.take(2)
         .joinToString("") { it.first().uppercaseChar().toString() }
         .ifEmpty { "?" }
-    val spinTransition = rememberInfiniteTransition(label = "loadRing")
-    val spinAngle by spinTransition.animateFloat(
-        initialValue = 0f, targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800, easing =
-                androidx.compose.animation.core.LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ), label = "loadRingAngle"
-    )
+    val spinAnim = remember {
+        androidx.compose.animation.core.Animatable(0f)
+    }
+    LaunchedEffect(loading) {
+        if (loading) {
+            while (true) {
+                spinAnim.snapTo(0f)
+                spinAnim.animateTo(
+                    360f,
+                    tween(800, easing =
+                        androidx.compose.animation.core.LinearEasing)
+                )
+            }
+        }
+    }
+    val spinAngle = spinAnim.value
 
     Box(
         modifier = Modifier.fillMaxSize()
@@ -1034,6 +1057,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                         index = i, total = itemCount, p = p,
                         sideRight = sideRight, cellPx = cellPx,
                         touchPx = touchPx, enabled = menuOpen,
+                        label = kind,
                         onClick = {
                             wake()
                             when (kind) {
@@ -1129,6 +1153,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                             sideRight = sideRight, cellPx = cellPx,
                             touchPx = touchPx, enabled = menuOpen,
                             extraPx = sepPx,
+                            label = other.name,
                             onClick = {
                                 wake(); onMenuOpenChange(false)
                                 onOpenSlot(other)
@@ -1202,8 +1227,10 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                                     val fy = if (maxY > marginPx) {
                                         (targetY - marginPx) / (maxY - marginPx)
                                     } else 0.45f
-                                    prefs.edit().putFloat("fx", fx)
-                                        .putFloat("fy", fy).apply()
+                                    prefs.edit()
+                                        .putFloat("fx_" + slot.id, fx)
+                                        .putFloat("fy_" + slot.id, fy)
+                                        .apply()
                                     scope.launch {
                                         posX.animateTo(
                                             targetX, springSpec,
@@ -1331,6 +1358,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CapsuleItem(
     touchPx: Int,
     enabled: Boolean,
     extraPx: Int = 0,
+    label: String = "",
     onClick: () -> Unit,
     content: @Composable () -> Unit
 ) {
@@ -1367,6 +1395,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CapsuleItem(
                 scaleY = 0.4f + 0.6f * q
             }
             .clip(CircleShape)
+            .semantics { contentDescription = label }
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
     ) { content() }

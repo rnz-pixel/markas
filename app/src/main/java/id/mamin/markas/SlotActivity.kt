@@ -68,7 +68,8 @@ class SlotActivity : ComponentActivity() {
                             otherSlots = slots
                                 .filter { it.id != slot.id }
                                 .sortedByDescending { it.lastOpenedAt }
-                                .take(3),
+                                .take(3)
+                                .sortedBy { it.name.lowercase() },
                             onOpenSlot = { other ->
                                 CoroutineScope(Dispatchers.IO).launch {
                                     store.updateSlots { current ->
@@ -88,6 +89,26 @@ class SlotActivity : ComponentActivity() {
                                     }
                                 }
                                 launch(this@SlotActivity, other.id, other.name)
+                            },
+                            onLeaveSlot = { durationMs ->
+                                CoroutineScope(Dispatchers.IO).launch {
+                                    store.updateSlots { current ->
+                                        current.map {
+                                            if (it.id == slot.id) {
+                                                it.copy(
+                                                    totalDurationMs =
+                                                        it.totalDurationMs +
+                                                            durationMs,
+                                                    sessionActive = false
+                                                )
+                                            } else {
+                                                it
+                                            }
+                                        }
+                                    }
+                                }
+                                com.markas.app.ui.WorkingSlots
+                                    .clear(slot.id)
                             },
                             onExit = { durationMs ->
                                 CoroutineScope(Dispatchers.IO).launch {

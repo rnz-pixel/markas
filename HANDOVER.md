@@ -217,3 +217,8 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - Audit bola 2026-12-25 (v0.5.31): posisi balik setelah keyboard tutup
   (reapply fx/fy), arah lemparan menentukan dinding, drag handler key
   menuOpen, ikon reload muter dulu baru menu nutup.
+
+- Audit bola 2 2026-12-25 (v0.5.32): pindah slot menyimpan durasi +
+  sessionActive=false slot lama, loading ring hanya saat loading,
+  menu nutup saat resize/approval, posisi bola per slot, urutan avatar
+  stabil, label aksesibilitas, bola langsung muncul dari ukuran layar.
