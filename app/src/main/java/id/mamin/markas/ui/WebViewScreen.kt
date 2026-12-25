@@ -2,7 +2,6 @@ package com.markas.app.ui
 
 import android.Manifest
 import android.net.Uri
-import androidx.browser.customtabs.CustomTabsIntent
 import android.graphics.Bitmap
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -23,7 +22,17 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -57,7 +66,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -184,7 +192,9 @@ fun WebViewScreen(
     warmWebViews: Int,
     webViewCache: MutableMap<String, WebView>,
     onWorkingChange: (Boolean) -> Unit,
-    onExit: (durationMs: Long) -> Unit
+    onExit: (durationMs: Long) -> Unit,
+    otherSlots: List<Slot> = emptyList(),
+    onOpenSlot: (Slot) -> Unit = {}
 ) {
     val startedAt = remember(slot.id) { System.currentTimeMillis() }
     var progress by remember(slot.id) { mutableIntStateOf(0) }
@@ -802,9 +812,6 @@ fun WebViewScreen(
         }
 
         Column(modifier = Modifier.fillMaxWidth()) {
-            if (progress in 1..99) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
             if (!isolated) {
                 Text(
                     text = strings.sharedProfileWarning,
@@ -832,13 +839,24 @@ fun WebViewScreen(
         }
 
         FloatingSlotButton(
-            slotName = slot.name,
+            slot = slot,
+            otherSlots = otherSlots,
             strings = strings,
+            loading = progress in 1..99,
             menuOpen = menuOpen,
             onMenuOpenChange = { menuOpen = it },
             onBack = { exit() },
             onReload = { reloadSlot() },
-            onOpenInBrowser = { openCustomTab(context) }
+            onHome = {
+                if (webViewRef == null) {
+                    SlotWebViewGenerations.bump(slot.id)
+                    generation = SlotWebViewGenerations.of(slot.id)
+                }
+                enforceProxyThen {
+                    webViewRef?.loadUrl(AppInfo.HOME_URL)
+                }
+            },
+            onOpenSlot = onOpenSlot
         )
     }
 
@@ -847,160 +865,496 @@ fun WebViewScreen(
 
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
-    slotName: String,
+    slot: Slot,
+    otherSlots: List<Slot>,
     strings: Strings,
+    loading: Boolean,
     menuOpen: Boolean,
     onMenuOpenChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     onReload: () -> Unit,
-    onOpenInBrowser: () -> Unit
+    onHome: () -> Unit,
+    onOpenSlot: (Slot) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val prefs = remember {
         context.getSharedPreferences("floating_slot_button", 0)
     }
     var containerW by remember { mutableIntStateOf(0) }
     var containerH by remember { mutableIntStateOf(0) }
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val buttonPx = with(density) { 52.dp.roundToPx() }
+    val touchPx = with(density) { 48.dp.roundToPx() }
     val marginPx = with(density) { 12.dp.roundToPx() }
-    var fx by remember {
-        mutableFloatStateOf(prefs.getFloat("fx", 1f))
+    val cellPx = with(density) { 36.dp.roundToPx() }
+    val sepPx = with(density) { 9.dp.roundToPx() }
+    val itemCount = 3 + otherSlots.size
+    val fullW = touchPx + 3 * cellPx +
+        if (otherSlots.isEmpty()) 0 else sepPx + otherSlots.size * cellPx
+    // One Animatable drives every open/close motion.
+    val p = remember { androidx.compose.animation.core.Animatable(0f) }
+    val press = remember { androidx.compose.animation.core.Animatable(0f) }
+    val idle = remember { androidx.compose.animation.core.Animatable(0f) }
+    val posX = remember { androidx.compose.animation.core.Animatable(0f) }
+    val posY = remember { androidx.compose.animation.core.Animatable(0f) }
+    val reloadSpin = remember {
+        androidx.compose.animation.core.Animatable(0f)
     }
-    var fy by remember {
-        mutableFloatStateOf(prefs.getFloat("fy", 0.45f))
+    var placed by remember { mutableStateOf(false) }
+    var sideRight by remember {
+        mutableStateOf(prefs.getFloat("fx", 1f) > 0.5f)
     }
-    var dragging by remember { mutableStateOf(false) }
-    var idle by remember { mutableStateOf(false) }
-    LaunchedEffect(menuOpen, dragging, fx, fy) {
-        idle = false
-        if (!menuOpen && !dragging) {
+    var lastTouch by remember { mutableStateOf(System.currentTimeMillis()) }
+    val springSpec = androidx.compose.animation.core.spring<Float>(
+        dampingRatio = 0.75f, stiffness = 320f
+    )
+    fun wake() { lastTouch = System.currentTimeMillis() }
+    LaunchedEffect(menuOpen, lastTouch) {
+        scope.launch { idle.animateTo(0f, springSpec) }
+        if (!menuOpen) {
             kotlinx.coroutines.delay(3000)
-            idle = true
+            idle.animateTo(1f, springSpec)
         }
     }
-    val logo = remember {
-        ContextCompat.getDrawable(context, R.mipmap.ic_launcher)
-            ?.toBitmap()?.asImageBitmap()
+    LaunchedEffect(menuOpen) {
+        p.animateTo(if (menuOpen) 1f else 0f, springSpec)
     }
-    // Full-size transparent layer only to measure; it does not consume
-    // touches outside the button/menu.
+    LaunchedEffect(containerW, containerH) {
+        if (containerW > 0 && containerH > 0 && !placed) {
+            val fx = prefs.getFloat("fx", 1f)
+            val fy = prefs.getFloat("fy", 0.45f)
+            val maxX = (containerW - touchPx - marginPx)
+                .coerceAtLeast(marginPx)
+            val maxY = (containerH - touchPx - marginPx)
+                .coerceAtLeast(marginPx)
+            posX.snapTo(marginPx + fx * (maxX - marginPx))
+            posY.snapTo(marginPx + fy * (maxY - marginPx))
+            sideRight = fx > 0.5f
+            placed = true
+        } else if (placed && containerW > 0 && containerH > 0) {
+            // Keep inside when the keyboard shrinks the container.
+            val maxX = (containerW - touchPx - marginPx)
+                .coerceAtLeast(marginPx)
+            val maxY = (containerH - touchPx - marginPx)
+                .coerceAtLeast(marginPx)
+            posX.snapTo(posX.value.coerceIn(marginPx.toFloat(), maxX.toFloat()))
+            posY.snapTo(posY.value.coerceIn(marginPx.toFloat(), maxY.toFloat()))
+        }
+    }
+    val (slotBg, slotFg) = avatarColors(slot.colorIndex)
+    val initials = slot.name.trim().split(Regex("\\s+"))
+        .filter { it.isNotEmpty() }.take(2)
+        .joinToString("") { it.first().uppercaseChar().toString() }
+        .ifEmpty { "?" }
+    val spinTransition = rememberInfiniteTransition(label = "loadRing")
+    val spinAngle by spinTransition.animateFloat(
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800, easing =
+                androidx.compose.animation.core.LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ), label = "loadRingAngle"
+    )
+
     Box(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = Modifier.fillMaxSize()
             .onSizeChanged { containerW = it.width; containerH = it.height }
     ) {
-        if (containerW > 0 && containerH > 0) {
-            val maxX = (containerW - buttonPx - marginPx).coerceAtLeast(marginPx)
-            val maxY = (containerH - buttonPx - marginPx).coerceAtLeast(marginPx)
-            val x = (marginPx + fx * (maxX - marginPx)).roundToInt()
-                .coerceIn(marginPx, maxX)
-            val y = (marginPx + fy * (maxY - marginPx)).roundToInt()
-                .coerceIn(marginPx, maxY)
-            if (menuOpen) {
+        if (menuOpen) {
+            Box(
+                modifier = Modifier.fillMaxSize().clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onMenuOpenChange(false) }
+            )
+        }
+        if (placed) {
+            Box(
+                modifier = Modifier
+                    .offset {
+                        val x = if (sideRight) {
+                            posX.value - (fullW - touchPx)
+                        } else posX.value
+                        IntOffset(x.roundToInt(), posY.value.roundToInt())
+                    }
+                    .size(with(density) { fullW.toDp() }, 48.dp)
+                    .graphicsLayer {
+                        val pv = p.value.coerceIn(0f, 1f)
+                        val s = 1f - 0.1f * press.value -
+                            0.14f * idle.value * (1f - pv)
+                        scaleX = s; scaleY = s
+                        alpha = 1f - 0.45f * idle.value * (1f - pv)
+                    }
+            ) {
+                // Capsule background, width from p in layout phase.
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember {
-                                MutableInteractionSource()
-                            },
-                            indication = null
-                        ) { onMenuOpenChange(false) }
+                        .align(
+                            if (sideRight) Alignment.CenterEnd
+                            else Alignment.CenterStart
+                        )
+                        .height(48.dp)
+                        .layout { measurable, constraints ->
+                            val w = (touchPx + (fullW - touchPx) *
+                                p.value.coerceIn(0f, 1.15f)).roundToInt()
+                                .coerceAtLeast(touchPx)
+                            val placeable = measurable.measure(
+                                constraints.copy(minWidth = w, maxWidth = w)
+                            )
+                            layout(w, placeable.height) {
+                                placeable.placeRelative(0, 0)
+                            }
+                        }
+                        .graphicsLayer {
+                            scaleY = 1f - minOf(
+                                0.12f,
+                                kotlin.math.abs(p.velocity) * 0.014f
+                            )
+                        }
+                        .shadow(8.dp, RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xFF2A1224))
                 )
-                val menuOnRight = fx > 0.5f
-                Card(
-                    modifier = Modifier.offset {
-                        IntOffset(
-                            if (menuOnRight) {
-                                (x - with(density) { 196.dp.roundToPx() })
-                                    .coerceAtLeast(marginPx)
-                            } else {
-                                x + buttonPx + marginPx
-                            },
-                            y.coerceIn(
-                                marginPx,
-                                (containerH - with(density) {
-                                    220.dp.roundToPx()
-                                }).coerceAtLeast(marginPx)
-                            )
+                // Items, staggered from p.
+                val labels = listOf("back", "reload", "home")
+                labels.forEachIndexed { i, kind ->
+                    CapsuleItem(
+                        index = i, total = itemCount, p = p,
+                        sideRight = sideRight, cellPx = cellPx,
+                        touchPx = touchPx, enabled = menuOpen,
+                        onClick = {
+                            wake()
+                            when (kind) {
+                                "back" -> {
+                                    onMenuOpenChange(false); onBack()
+                                }
+                                "reload" -> {
+                                    scope.launch {
+                                        reloadSpin.snapTo(0f)
+                                        reloadSpin.animateTo(
+                                            360f, tween(450)
+                                        )
+                                    }
+                                    onMenuOpenChange(false); onReload()
+                                }
+                                else -> {
+                                    onMenuOpenChange(false); onHome()
+                                }
+                            }
+                        }
+                    ) {
+                        Canvas(modifier = Modifier.size(19.dp)
+                            .graphicsLayer {
+                                if (kind == "reload") {
+                                    rotationZ = reloadSpin.value
+                                }
+                            }) {
+                            val sw = 2.dp.toPx()
+                            val c = slotFg
+                            when (kind) {
+                                "back" -> {
+                                    drawLine(c, Offset(size.width * .8f, size.height / 2),
+                                        Offset(size.width * .2f, size.height / 2), sw,
+                                        cap = StrokeCap.Round)
+                                    drawLine(c, Offset(size.width * .45f, size.height * .2f),
+                                        Offset(size.width * .2f, size.height / 2), sw,
+                                        cap = StrokeCap.Round)
+                                    drawLine(c, Offset(size.width * .45f, size.height * .8f),
+                                        Offset(size.width * .2f, size.height / 2), sw,
+                                        cap = StrokeCap.Round)
+                                }
+                                "reload" -> {
+                                    drawArc(c, 40f, 290f, false,
+                                        topLeft = Offset(size.width * .15f, size.height * .15f),
+                                        size = Size(size.width * .7f, size.height * .7f),
+                                        style = Stroke(sw, cap = StrokeCap.Round))
+                                    drawLine(c, Offset(size.width * .85f, size.height * .12f),
+                                        Offset(size.width * .85f, size.height * .38f), sw,
+                                        cap = StrokeCap.Round)
+                                    drawLine(c, Offset(size.width * .85f, size.height * .38f),
+                                        Offset(size.width * .6f, size.height * .38f), sw,
+                                        cap = StrokeCap.Round)
+                                }
+                                else -> {
+                                    drawLine(c, Offset(size.width * .15f, size.height * .45f),
+                                        Offset(size.width / 2, size.height * .15f), sw,
+                                        cap = StrokeCap.Round)
+                                    drawLine(c, Offset(size.width / 2, size.height * .15f),
+                                        Offset(size.width * .85f, size.height * .45f), sw,
+                                        cap = StrokeCap.Round)
+                                    drawLine(c, Offset(size.width * .28f, size.height * .38f),
+                                        Offset(size.width * .28f, size.height * .85f), sw,
+                                        cap = StrokeCap.Round)
+                                    drawLine(c, Offset(size.width * .72f, size.height * .38f),
+                                        Offset(size.width * .72f, size.height * .85f), sw,
+                                        cap = StrokeCap.Round)
+                                    drawLine(c, Offset(size.width * .28f, size.height * .85f),
+                                        Offset(size.width * .72f, size.height * .85f), sw,
+                                        cap = StrokeCap.Round)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (otherSlots.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .offset {
+                                val fromKnob = touchPx + 3 * cellPx + sepPx / 2
+                                val x = if (sideRight) {
+                                    fullW - fromKnob
+                                } else fromKnob
+                                IntOffset(x, with(density) { 13.dp.roundToPx() })
+                            }
+                            .size(1.dp, 22.dp)
+                            .graphicsLayer { alpha = p.value.coerceIn(0f, 1f) }
+                            .background(Color.White.copy(alpha = 0.22f))
+                    )
+                    otherSlots.forEachIndexed { j, other ->
+                        CapsuleItem(
+                            index = 3 + j, total = itemCount, p = p,
+                            sideRight = sideRight, cellPx = cellPx,
+                            touchPx = touchPx, enabled = menuOpen,
+                            extraPx = sepPx,
+                            onClick = {
+                                wake(); onMenuOpenChange(false)
+                                onOpenSlot(other)
+                            }
+                        ) {
+                            SlotAvatar(other, size = 30.dp)
+                        }
+                    }
+                }
+                // Knob: 48dp touch, 42dp ball.
+                Box(
+                    modifier = Modifier
+                        .align(
+                            if (sideRight) Alignment.CenterEnd
+                            else Alignment.CenterStart
                         )
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    elevation = CardDefaults.cardElevation(8.dp)
+                        .size(48.dp)
+                        .pointerInput(Unit) {
+                            androidx.compose.foundation.gestures
+                                .detectTapGestures(
+                                    onPress = {
+                                        wake()
+                                        scope.launch {
+                                            press.animateTo(1f, springSpec)
+                                        }
+                                        tryAwaitRelease()
+                                        scope.launch {
+                                            press.animateTo(0f, springSpec)
+                                        }
+                                    },
+                                    onTap = {
+                                        wake()
+                                        if (!menuOpen) {
+                                            haptic.performHapticFeedback(
+                                                androidx.compose.ui.hapticfeedback
+                                                    .HapticFeedbackType.LongPress
+                                            )
+                                        }
+                                        onMenuOpenChange(!menuOpen)
+                                    }
+                                )
+                        }
+                        .pointerInput(containerW, containerH) {
+                            var vx = 0f; var vy = 0f
+                            var lastT = 0L
+                            detectDragGestures(
+                                onDragStart = {
+                                    wake(); vx = 0f; vy = 0f
+                                    lastT = System.currentTimeMillis()
+                                    if (menuOpen) onMenuOpenChange(false)
+                                },
+                                onDragEnd = {
+                                    val maxX = (containerW - touchPx - marginPx)
+                                        .coerceAtLeast(marginPx)
+                                    val maxY = (containerH - touchPx - marginPx)
+                                        .coerceAtLeast(marginPx)
+                                    val targetX = if (
+                                        posX.value + touchPx / 2 <
+                                        containerW / 2
+                                    ) marginPx.toFloat() else maxX.toFloat()
+                                    sideRight = targetX > containerW / 2
+                                    val targetY = posY.value.coerceIn(
+                                        marginPx.toFloat(), maxY.toFloat()
+                                    )
+                                    val fx = if (maxX > marginPx) {
+                                        (targetX - marginPx) / (maxX - marginPx)
+                                    } else 1f
+                                    val fy = if (maxY > marginPx) {
+                                        (targetY - marginPx) / (maxY - marginPx)
+                                    } else 0.45f
+                                    prefs.edit().putFloat("fx", fx)
+                                        .putFloat("fy", fy).apply()
+                                    scope.launch {
+                                        posX.animateTo(
+                                            targetX, springSpec,
+                                            initialVelocity = vx
+                                        )
+                                    }
+                                    scope.launch {
+                                        posY.animateTo(
+                                            targetY, springSpec,
+                                            initialVelocity = vy
+                                        )
+                                    }
+                                    wake()
+                                },
+                                onDrag = { change, drag ->
+                                    change.consume()
+                                    val now = System.currentTimeMillis()
+                                    val dt = (now - lastT).coerceAtLeast(1)
+                                    vx = drag.x / dt * 1000f
+                                    vy = drag.y / dt * 1000f
+                                    lastT = now
+                                    scope.launch {
+                                        posX.snapTo(posX.value + drag.x)
+                                        posY.snapTo(posY.value + drag.y)
+                                    }
+                                }
+                            )
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(modifier = Modifier.padding(8.dp)) {
-                        Text(
-                            text = slotName,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(
-                                horizontal = 12.dp, vertical = 8.dp
+                    if (loading) {
+                        Canvas(modifier = Modifier.size(50.dp)) {
+                            drawArc(
+                                color = slotFg, startAngle = spinAngle,
+                                sweepAngle = 100f, useCenter = false,
+                                style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
                             )
+                        }
+                    }
+                    Canvas(modifier = Modifier.size(42.dp)) {
+                        val pv = p.value
+                        val unit = size.minDimension / 72f
+                        fun pt(v: Float) = (v - 18f) * unit
+                        val r = (36f - 5f * pv) * unit
+                        val center = Offset(size.width / 2, size.height / 2)
+                        drawCircle(Color(0xFF47203B), r, center)
+                        drawCircle(
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    Color(0xFF6D28D9), Color(0xFFDB2777),
+                                    Color(0xFF050505)
+                                )
+                            ),
+                            radius = r, center = center,
+                            alpha = (1f - pv).coerceIn(0f, 1f)
                         )
-                        TextButton(onClick = {
-                            onMenuOpenChange(false); onBack()
-                        }) { Text(strings.back) }
-                        TextButton(onClick = {
-                            onMenuOpenChange(false); onReload()
-                        }) { Text(strings.reload) }
-                        TextButton(onClick = {
-                            onMenuOpenChange(false); onOpenInBrowser()
-                        }) { Text(strings.openInBrowser) }
+                        drawCircle(
+                            slotFg, r - 1.8f * unit, center,
+                            style = Stroke(3.6f * unit)
+                        )
+                        val mPts = listOf(
+                            30f to 36f, 40f to 36f, 54f to 56f, 68f to 36f,
+                            78f to 36f, 78f to 54f, 78f to 72f, 67f to 72f,
+                            67f to 50f, 54f to 68f, 41f to 50f, 41f to 72f,
+                            30f to 72f, 30f to 54f
+                        )
+                        val xPts = listOf(
+                            35.3f to 41.6f, 41.6f to 35.3f, 54f to 47.6f,
+                            66.4f to 35.3f, 72.7f to 41.6f, 60.4f to 54f,
+                            72.7f to 66.4f, 66.4f to 72.7f, 54f to 60.4f,
+                            54f to 60.4f, 54f to 60.4f, 41.6f to 72.7f,
+                            35.3f to 66.4f, 47.6f to 54f
+                        )
+                        val path = Path()
+                        mPts.forEachIndexed { i, m ->
+                            val x = pt(m.first + (xPts[i].first - m.first) * pv)
+                            val y = pt(m.second + (xPts[i].second - m.second) * pv)
+                            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        }
+                        path.close()
+                        drawPath(path, Color(0xFFFBCFE8))
+                        drawPath(
+                            path, Color(0xFFFBCFE8),
+                            style = Stroke(1.4f * unit, join = StrokeJoin.Round)
+                        )
+                    }
+                    // Initial badge on the outer bottom corner.
+                    Box(
+                        modifier = Modifier
+                            .align(
+                                if (sideRight) Alignment.BottomEnd
+                                else Alignment.BottomStart
+                            )
+                            .offset(
+                                x = if (sideRight) 2.dp else (-2).dp,
+                                y = 2.dp
+                            )
+                            .graphicsLayer {
+                                alpha = (1f - p.value).coerceIn(0f, 1f)
+                            }
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(slotBg)
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = initials, color = slotFg,
+                            fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
                     }
                 }
             }
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(x, y) }
-                    .size(52.dp)
-                    .alpha(if (idle && !menuOpen) 0.55f else 1f)
-                    .shadow(8.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .clickable { onMenuOpenChange(!menuOpen) }
-                    .pointerInput(containerW, containerH) {
-                        detectDragGestures(
-                            onDragStart = { dragging = true },
-                            onDragEnd = {
-                                dragging = false
-                                fx = if (fx < 0.5f) 0f else 1f
-                                prefs.edit().putFloat("fx", fx)
-                                    .putFloat("fy", fy).apply()
-                            },
-                            onDragCancel = { dragging = false },
-                            onDrag = { change, drag ->
-                                change.consume()
-                                val rangeX = (maxX - marginPx)
-                                    .coerceAtLeast(1)
-                                val rangeY = (maxY - marginPx)
-                                    .coerceAtLeast(1)
-                                fx = (fx + drag.x / rangeX)
-                                    .coerceIn(0f, 1f)
-                                fy = (fy + drag.y / rangeY)
-                                    .coerceIn(0f, 1f)
-                            }
-                        )
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                if (logo != null) {
-                    Image(
-                        bitmap = logo,
-                        contentDescription = slotName,
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                    )
-                } else {
-                    Text("M", fontWeight = FontWeight.Bold)
-                }
-            }
         }
     }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.CapsuleItem(
+    index: Int,
+    total: Int,
+    p: androidx.compose.animation.core.Animatable<Float, *>,
+    sideRight: Boolean,
+    cellPx: Int,
+    touchPx: Int,
+    enabled: Boolean,
+    extraPx: Int = 0,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Box(
+        modifier = Modifier
+            .align(
+                if (sideRight) Alignment.CenterEnd
+                else Alignment.CenterStart
+            )
+            .offset {
+                val fromKnob = touchPx + index * cellPx + extraPx
+                val dir = if (sideRight) 1 else -1
+                val gap = 0.45f / maxOf(1, total - 1)
+                val raw = ((p.value - 0.15f - index * gap) / 0.4f)
+                    .coerceIn(0f, 1f)
+                val q = raw * raw * (3f - 2f * raw)
+                val shift = dir * with(density) { 18.dp.roundToPx() } *
+                    (1f - q)
+                IntOffset(
+                    (if (sideRight) -fromKnob else fromKnob) +
+                        shift.roundToInt(),
+                    0
+                )
+            }
+            .size(36.dp)
+            .graphicsLayer {
+                val gap = 0.45f / maxOf(1, total - 1)
+                val raw = ((p.value - 0.15f - index * gap) / 0.4f)
+                    .coerceIn(0f, 1f)
+                val q = raw * raw * (3f - 2f * raw)
+                alpha = q
+                scaleX = 0.4f + 0.6f * q
+                scaleY = 0.4f + 0.6f * q
+            }
+            .clip(CircleShape)
+            .clickable(enabled = enabled) { onClick() },
+        contentAlignment = Alignment.Center
+    ) { content() }
 }
 
 @Composable
@@ -1090,18 +1444,3 @@ private fun friendlyResource(resource: String): String = when (resource) {
 }
 
 
-private fun openCustomTab(context: android.content.Context) {
-    try {
-        CustomTabsIntent.Builder()
-            .setShowTitle(true)
-            .build()
-            .launchUrl(context, Uri.parse(AppInfo.HOME_URL))
-    } catch (e: Exception) {
-        context.startActivity(
-            android.content.Intent(
-                android.content.Intent.ACTION_VIEW,
-                Uri.parse(AppInfo.HOME_URL)
-            )
-        )
-    }
-}

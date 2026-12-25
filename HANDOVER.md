@@ -202,3 +202,10 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   (drawable ic_launcher toBitmap) bisa digeser, snap tepi, posisi
   disimpan, transparan saat idle, menu Back/Reload/Open in browser;
   progress, error, proxy warning, sharedProfileWarning banner tetap.
+
+- Bola pintas gaya demo 2026-12-25 (v0.5.29): bola 42dp (sentuh 48dp),
+  ring warna slot + badge inisial, satu Animatable p spring 0.75/320
+  molor jadi kapsul, glyph M->X 14 titik Canvas, item stagger,
+  Back/Reload/Home + maks 3 avatar slot terakhir, Open in browser
+  dihapus, loading ring, idle/press/fling spring, haptic. Home lewat
+  enforceProxyThen. Posisi tersimpan tetap.

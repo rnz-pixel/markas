@@ -65,6 +65,30 @@ class SlotActivity : ComponentActivity() {
                                 com.markas.app.ui.WorkingSlots
                                     .set(slot.id, working)
                             },
+                            otherSlots = slots
+                                .filter { it.id != slot.id }
+                                .sortedByDescending { it.lastOpenedAt }
+                                .take(3),
+                            onOpenSlot = { other ->
+                                CoroutineScope(Dispatchers.IO).launch {
+                                    store.updateSlots { current ->
+                                        current.map {
+                                            if (it.id == other.id) {
+                                                it.copy(
+                                                    lastOpenedAt =
+                                                        System.currentTimeMillis(),
+                                                    openCount =
+                                                        it.openCount + 1,
+                                                    sessionActive = true
+                                                )
+                                            } else {
+                                                it
+                                            }
+                                        }
+                                    }
+                                }
+                                launch(this@SlotActivity, other.id, other.name)
+                            },
                             onExit = { durationMs ->
                                 CoroutineScope(Dispatchers.IO).launch {
                                     store.updateSlots { current ->
