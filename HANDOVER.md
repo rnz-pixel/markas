@@ -213,3 +213,7 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - Fix bola 2026-12-25 (v0.5.30): idle shrink transformOrigin ke tepi
   dinding; pointerInput tap key menuOpen agar X bisa menutup (sebelumnya
   capture menuOpen=false terus).
+
+- Audit bola 2026-12-25 (v0.5.31): posisi balik setelah keyboard tutup
+  (reapply fx/fy), arah lemparan menentukan dinding, drag handler key
+  menuOpen, ikon reload muter dulu baru menu nutup.

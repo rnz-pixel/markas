@@ -935,13 +935,17 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
             sideRight = fx > 0.5f
             placed = true
         } else if (placed && containerW > 0 && containerH > 0) {
-            // Keep inside when the keyboard shrinks the container.
+            // Keyboard shrink/grow: reapply saved fractions so the
+            // ball returns to its spot when the keyboard closes.
             val maxX = (containerW - touchPx - marginPx)
                 .coerceAtLeast(marginPx)
             val maxY = (containerH - touchPx - marginPx)
                 .coerceAtLeast(marginPx)
-            posX.snapTo(posX.value.coerceIn(marginPx.toFloat(), maxX.toFloat()))
-            posY.snapTo(posY.value.coerceIn(marginPx.toFloat(), maxY.toFloat()))
+            val fx = prefs.getFloat("fx", 1f)
+            val fy = prefs.getFloat("fy", 0.45f)
+            posX.snapTo(marginPx + fx * (maxX - marginPx))
+            posY.snapTo(marginPx + fy * (maxY - marginPx))
+            sideRight = fx > 0.5f
         }
     }
     val (slotBg, slotFg) = avatarColors(slot.colorIndex)
@@ -1037,13 +1041,14 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                                     onMenuOpenChange(false); onBack()
                                 }
                                 "reload" -> {
+                                    onReload()
                                     scope.launch {
                                         reloadSpin.snapTo(0f)
                                         reloadSpin.animateTo(
                                             360f, tween(450)
                                         )
+                                        onMenuOpenChange(false)
                                     }
-                                    onMenuOpenChange(false); onReload()
                                 }
                                 else -> {
                                     onMenuOpenChange(false); onHome()
@@ -1165,7 +1170,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                                     }
                                 )
                         }
-                        .pointerInput(containerW, containerH) {
+                        .pointerInput(containerW, containerH, menuOpen) {
                             var vx = 0f; var vy = 0f
                             var lastT = 0L
                             detectDragGestures(
@@ -1179,10 +1184,14 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                                         .coerceAtLeast(marginPx)
                                     val maxY = (containerH - touchPx - marginPx)
                                         .coerceAtLeast(marginPx)
-                                    val targetX = if (
+                                    val targetX = when {
+                                        vx < -600f -> marginPx.toFloat()
+                                        vx > 600f -> maxX.toFloat()
                                         posX.value + touchPx / 2 <
-                                        containerW / 2
-                                    ) marginPx.toFloat() else maxX.toFloat()
+                                            containerW / 2 ->
+                                            marginPx.toFloat()
+                                        else -> maxX.toFloat()
+                                    }
                                     sideRight = targetX > containerW / 2
                                     val targetY = posY.value.coerceIn(
                                         marginPx.toFloat(), maxY.toFloat()
