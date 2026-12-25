@@ -359,7 +359,7 @@ fun GlassCard(
 
 enum class MarkasIconKind {
     PERSON, PULSE, GRID, GEAR, PLAY, CHAT, PERSON_PLUS, HASH, SWAP, BOX, LIST, USERS, GLOBE, BACK,
-    CHEVRON_UP, CHEVRON_DOWN
+    CHEVRON_UP, CHEVRON_DOWN, BELL
 }
 
 /**
@@ -393,6 +393,34 @@ fun MarkasIcon(
             drawPath(p, tint, style = stroke)
         }
         when (kind) {
+            MarkasIconKind.BELL -> {
+                path(
+                    listOf(
+                        0.50f to 0.10f, 0.50f to 0.18f
+                    )
+                )
+                drawArc(
+                    color = tint,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(0.24f * w, 0.18f * h),
+                    size = Size(0.52f * w, 0.52f * h),
+                    style = stroke
+                )
+                line(0.24f, 0.44f, 0.24f, 0.72f)
+                line(0.76f, 0.44f, 0.76f, 0.72f)
+                line(0.16f, 0.72f, 0.84f, 0.72f)
+                drawArc(
+                    color = tint,
+                    startAngle = 20f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = Offset(0.40f * w, 0.72f * h),
+                    size = Size(0.20f * w, 0.20f * h),
+                    style = stroke
+                )
+            }
             MarkasIconKind.PERSON -> {
                 drawCircle(tint, radius = w * 0.17f, center = Offset(0.5f * w, 0.34f * h), style = stroke)
                 drawArc(

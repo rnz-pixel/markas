@@ -69,6 +69,7 @@ fun AccountsScreen(
     var editingSlot by remember { mutableStateOf<Slot?>(null) }
     var deletingSlot by remember { mutableStateOf<Slot?>(null) }
     var resettingSlot by remember { mutableStateOf<Slot?>(null) }
+    var showNotifications by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -80,6 +81,48 @@ fun AccountsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (dark) Color.White.copy(alpha = 0.06f)
+                                else Color.White.copy(alpha = 0.72f)
+                            )
+                            .clickable { showNotifications = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        MarkasIcon(
+                            kind = MarkasIconKind.BELL,
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            size = 21.dp
+                        )
+                        val pendingCount =
+                            com.markas.app.data.ApprovalInbox.pending.size
+                        if (pendingCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFDB2777)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = pendingCount.toString(),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography
+                                        .labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
                 // Wordmark only, no logo chip: the name carries the header.
                 Text(
                     text = "MARKAS",
@@ -385,6 +428,78 @@ fun AccountsScreen(
                 deletingSlot = slot
             }
         )
+    }
+
+    if (showNotifications) {
+        AnimatedDialog(onDismiss = { showNotifications = false }) {
+            Text(
+                text = "Notifikasi",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            val pending = com.markas.app.data.ApprovalInbox.pending
+            val history = com.markas.app.data.ApprovalInbox.history
+            if (pending.isEmpty() && history.isEmpty()) {
+                Text(
+                    text = "Belum ada notifikasi.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+            }
+            pending.forEach { item ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 14.dp)
+                        .clip(androidx.compose.foundation.shape
+                            .RoundedCornerShape(16.dp))
+                        .background(
+                            MaterialTheme.colorScheme.surfaceVariant
+                        )
+                        .clickable {
+                            showNotifications = false
+                            slots.firstOrNull {
+                                it.name == item.slotName
+                            }?.let(onOpenSlot)
+                        }
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        text = "Slot ${item.slotName} butuh approval",
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = item.resources.joinToString(", ") +
+                            " — " + item.origin,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme
+                            .onSurfaceVariant
+                    )
+                }
+            }
+            history.take(10).forEach { decision ->
+                Text(
+                    text = (if (decision.approved) "Disetujui: "
+                    else "Ditolak: ") +
+                        decision.slotName + " — " +
+                        decision.resources.joinToString(", "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 18.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(
+                    onClick = { showNotifications = false }
+                ) { Text(strings.cancel) }
+            }
+        }
     }
 
     resettingSlot?.let { slot ->
