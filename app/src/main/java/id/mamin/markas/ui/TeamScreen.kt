@@ -1006,16 +1006,34 @@ private fun TeamDetail(
                 fontWeight = FontWeight.Bold
             )
         }
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(
+                    androidx.compose.foundation.shape
+                        .RoundedCornerShape(24.dp)
+                )
+                .background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(
+                            androidx.compose.ui.graphics.Color(0xFF4C1D95),
+                            androidx.compose.ui.graphics.Color(0xFF7C3AED),
+                            androidx.compose.ui.graphics.Color(0xFFDB2777)
+                        )
+                    )
+                )
+        ) {
+            Column(Modifier.padding(20.dp)) {
                 Text(
                     text = team.name,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = androidx.compose.ui.graphics.Color.White
                 )
                 Text(
-                    text = strings.roleLabel(team.myRole),
+                    text = strings.roleLabel(team.myRole) +
+                        " • ${members.size} anggota • " +
+                        "${rooms.size} ruang chat",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp)

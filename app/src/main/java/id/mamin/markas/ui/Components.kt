@@ -181,8 +181,8 @@ fun SelectChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 fun ScreenHeader(title: String, subtitle: String) {
     Text(
-        text = title.uppercase(),
-        style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = 3.sp),
+        text = title,
+        style = MaterialTheme.typography.headlineMedium,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground
     )
