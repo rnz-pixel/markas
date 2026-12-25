@@ -986,6 +986,11 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                         val s = 1f - 0.1f * press.value -
                             0.14f * idle.value * (1f - pv)
                         scaleX = s; scaleY = s
+                        // Shrink toward the wall it sticks to, not center.
+                        transformOrigin = androidx.compose.ui.graphics
+                            .TransformOrigin(
+                                if (sideRight) 1f else 0f, 0.5f
+                            )
                         alpha = 1f - 0.45f * idle.value * (1f - pv)
                     }
             ) {
@@ -1136,7 +1141,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                             else Alignment.CenterStart
                         )
                         .size(48.dp)
-                        .pointerInput(Unit) {
+                        .pointerInput(menuOpen) {
                             detectTapGestures(
                                     onPress = {
                                         wake()

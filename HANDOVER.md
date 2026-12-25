@@ -209,3 +209,7 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   Back/Reload/Home + maks 3 avatar slot terakhir, Open in browser
   dihapus, loading ring, idle/press/fling spring, haptic. Home lewat
   enforceProxyThen. Posisi tersimpan tetap.
+
+- Fix bola 2026-12-25 (v0.5.30): idle shrink transformOrigin ke tepi
+  dinding; pointerInput tap key menuOpen agar X bisa menutup (sebelumnya
+  capture menuOpen=false terus).
