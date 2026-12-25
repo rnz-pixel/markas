@@ -101,6 +101,11 @@ object UpdateChecker {
         val apkName = release.apkName ?: "markas-update.apk"
         try {
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+            // Keep only the newest update file; older APKs are dead
+            // weight once a newer release exists.
+            dir.listFiles()?.forEach { old ->
+                if (old.name != apkName) old.delete()
+            }
             val target = File(dir, apkName)
             downloadTo(apkUrl, target, onProgress) ?: return@withContext null
             val checksumsUrl = release.checksumsUrl

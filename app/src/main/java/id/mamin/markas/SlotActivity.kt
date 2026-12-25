@@ -9,6 +9,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -131,7 +133,44 @@ class SlotActivity : ComponentActivity() {
                             }
                         )
                     } else {
-                        Box(Modifier.fillMaxSize())
+                        // Slot was deleted while its Recents window
+                        // lived on: explain instead of a blank screen.
+                        // Grace period first, slots load async.
+                        var gone by androidx.compose.runtime.remember {
+                            androidx.compose.runtime.mutableStateOf(false)
+                        }
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            kotlinx.coroutines.delay(900)
+                            gone = true
+                        }
+                        Box(
+                            Modifier.fillMaxSize(),
+                            contentAlignment = androidx.compose.ui
+                                .Alignment.Center
+                        ) {
+                            if (gone) {
+                                androidx.compose.foundation.layout.Column(
+                                    horizontalAlignment =
+                                        androidx.compose.ui.Alignment
+                                            .CenterHorizontally
+                                ) {
+                                    androidx.compose.material3.Text(
+                                        "Slot ini sudah tidak ada"
+                                    )
+                                    androidx.compose.material3.Button(
+                                        onClick = { finishAndRemoveTask() },
+                                        modifier = Modifier.padding(top = 16.dp)
+                                    ) {
+                                        androidx.compose.material3.Text(
+                                            "Tutup"
+                                        )
+                                    }
+                                }
+                            } else {
+                                androidx.compose.material3
+                                    .CircularProgressIndicator()
+                            }
+                        }
                     }
                     }
                 }

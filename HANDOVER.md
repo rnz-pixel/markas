@@ -242,3 +242,7 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   gradasi + lonceng sejajar, kartu ringkasan cincin persen,
   label Daftar Akun, pill status, menu titik tiga (edit/naik/
   turun/reset). Navbar tetap ikon atas tulisan bawah.
+
+- Poin 1+5 + patch slot 2026-12-25 (v0.5.37): cache update hanya
+  simpan file terbaru; WebViewScreen dipecah ke SlotBall.kt +
+  ApprovalUi.kt; slot terhapus tampil pesan + tombol Tutup.
