@@ -237,3 +237,8 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   diminta sekali di MarkasApp. Tetap manual, tidak auto-approve.
 - Lonceng notifikasi di header Akun: badge jumlah approval pending,
   ketuk membuka daftar pending + riwayat, ketuk item membuka slot.
+
+- UI Akun ngikutin preview 2026-12-25 (v0.5.36): header kiri
+  gradasi + lonceng sejajar, kartu ringkasan cincin persen,
+  label Daftar Akun, pill status, menu titik tiga (edit/naik/
+  turun/reset). Navbar tetap ikon atas tulisan bawah.

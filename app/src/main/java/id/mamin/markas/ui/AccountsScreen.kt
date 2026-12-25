@@ -77,14 +77,36 @@ fun AccountsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "MARKAS",
+                            style = MaterialTheme.typography
+                                .headlineLarge.copy(
+                                    brush = androidx.compose.ui.graphics
+                                        .Brush.horizontalGradient(
+                                            listOf(
+                                                Color.White,
+                                                Color(0xFFA855F7),
+                                                Color(0xFFDB2777)
+                                            )
+                                        ),
+                                    letterSpacing = 2.sp
+                                ),
+                            fontWeight = FontWeight.Black
+                        )
+                        Text(
+                            text = strings.heroTagline,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -92,6 +114,13 @@ fun AccountsScreen(
                             .background(
                                 if (dark) Color.White.copy(alpha = 0.06f)
                                 else Color.White.copy(alpha = 0.72f)
+                            )
+                            .border(
+                                1.dp,
+                                if (dark) Color.White.copy(alpha = 0.16f)
+                                else MaterialTheme.colorScheme.outline
+                                    .copy(alpha = 0.35f),
+                                CircleShape
                             )
                             .clickable { showNotifications = true },
                         contentAlignment = Alignment.Center
@@ -123,20 +152,81 @@ fun AccountsScreen(
                         }
                     }
                 }
-                // Wordmark only, no logo chip: the name carries the header.
-                Text(
-                    text = "MARKAS",
-                    style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = 10.sp),
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(start = 10.dp)
-                )
-                Text(
-                    text = strings.heroTagline,
-                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.5.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp, start = 3.dp)
-                )
+                Spacer(Modifier.height(20.dp))
+                // Summary card like the preview: real slot counts,
+                // ring shows the share of slots currently active.
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = if (slots.isEmpty()) {
+                                    "0 slot digunakan"
+                                } else {
+                                    "${slots.size} slot digunakan"
+                                },
+                                style = MaterialTheme.typography
+                                    .titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${workingIds.size} sedang " +
+                                    "bekerja • " +
+                                    "${slots.count { it.sessionActive }} aktif",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                        val fraction = if (slots.isEmpty()) 0f else {
+                            slots.count { it.sessionActive }
+                                .toFloat() / slots.size
+                        }
+                        Box(
+                            modifier = Modifier.size(64.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            androidx.compose.foundation.Canvas(
+                                Modifier.size(64.dp)
+                            ) {
+                                drawCircle(
+                                    color = Color.White
+                                        .copy(alpha = 0.12f),
+                                    style = androidx.compose.ui.graphics
+                                        .drawscope.Stroke(width = 8f)
+                                )
+                                drawArc(
+                                    brush = androidx.compose.ui.graphics
+                                        .Brush.sweepGradient(
+                                            listOf(
+                                                Color(0xFF7C3AED),
+                                                Color(0xFFDB2777)
+                                            )
+                                        ),
+                                    startAngle = -90f,
+                                    sweepAngle = 360f * fraction,
+                                    useCenter = false,
+                                    style = androidx.compose.ui.graphics
+                                        .drawscope.Stroke(
+                                            width = 8f,
+                                            cap = androidx.compose.ui
+                                                .graphics.StrokeCap.Round
+                                        )
+                                )
+                            }
+                            Text(
+                                text = "${(fraction * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(24.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -229,6 +319,17 @@ fun AccountsScreen(
             }
         }
 
+        if (slots.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Daftar Akun",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+        }
+
         itemsIndexed(slots, key = { _, slot -> slot.id }) { index, slot ->
             val interactionSource = remember { MutableInteractionSource() }
             val status = slot.status(workingIds)
@@ -259,10 +360,28 @@ fun AccountsScreen(
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(top = 3.dp)
+                            modifier = Modifier
+                                .padding(top = 5.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when (status) {
+                                        SlotStatus.WORKING ->
+                                            Color(0xFF22C55E)
+                                                .copy(alpha = 0.16f)
+                                        SlotStatus.ACTIVE ->
+                                            Color(0xFF22C55E)
+                                                .copy(alpha = 0.12f)
+                                        SlotStatus.NOT_LOGGED_IN ->
+                                            Color(0xFFF59E0B)
+                                                .copy(alpha = 0.16f)
+                                    }
+                                )
+                                .padding(
+                                    horizontal = 8.dp, vertical = 3.dp
+                                )
                         ) {
                             StatusDot(status)
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(5.dp))
                             Text(
                                 text = when (status) {
                                     SlotStatus.WORKING -> strings.workingNow
@@ -282,46 +401,59 @@ fun AccountsScreen(
                             )
                         }
                     }
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        MoveSlotButton(
-                            kind = MarkasIconKind.CHEVRON_UP,
-                            enabled = index > 0,
-                            onClick = { onMoveSlot(slot, -1) }
+                    var menuOpen by remember { mutableStateOf(false) }
+                    Box {
+                        Text(
+                            text = "•••",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme
+                                .onSurfaceVariant,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { menuOpen = true }
+                                .padding(horizontal = 8.dp, vertical = 8.dp)
                         )
-                        MoveSlotButton(
-                            kind = MarkasIconKind.CHEVRON_DOWN,
-                            enabled = index < slots.lastIndex,
-                            onClick = { onMoveSlot(slot, 1) }
-                        )
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false }
+                        ) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(strings.edit) },
+                                onClick = {
+                                    menuOpen = false
+                                    editingSlot = slot
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Naik") },
+                                enabled = index > 0,
+                                onClick = {
+                                    menuOpen = false
+                                    onMoveSlot(slot, -1)
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Turun") },
+                                enabled = index < slots.lastIndex,
+                                onClick = {
+                                    menuOpen = false
+                                    onMoveSlot(slot, 1)
+                                }
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        strings.reset,
+                                        color = Color(0xFFF472B6)
+                                    )
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    resettingSlot = slot
+                                }
+                            )
+                        }
                     }
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = strings.edit,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable { editingSlot = slot }
-                            .padding(horizontal = 6.dp, vertical = 6.dp)
-                    )
-                    Text(
-                        text = "•",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = strings.reset,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFF472B6),
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable { resettingSlot = slot }
-                            .padding(horizontal = 6.dp, vertical = 6.dp)
-                    )
                 }
             }
         }
