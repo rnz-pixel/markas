@@ -107,6 +107,18 @@ fun AccountsScreen(
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     }
+                    HeaderIconButton(
+                        kind = MarkasIconKind.PLAY,
+                        dark = dark,
+                        onClick = onOpenBroadcast
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    HeaderIconButton(
+                        kind = MarkasIconKind.CHAT,
+                        dark = dark,
+                        onClick = onOpenTeam
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -227,71 +239,8 @@ fun AccountsScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // Broadcast: solid pill, white on dark and near-black on
-                    // light so its shape stays visible in both themes.
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(if (dark) Color.White else Color(0xFF140A1A))
-                            .clickable { onOpenBroadcast() }
-                            .padding(vertical = 14.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        MarkasIcon(
-                            kind = MarkasIconKind.PLAY,
-                            tint = if (dark) Color(0xFF140A1A) else Color.White,
-                            size = 18.dp
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = strings.tabBroadcast,
-                            color = if (dark) Color(0xFF140A1A) else Color.White,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    // Team: glass outline pill.
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(
-                                if (dark) Color.White.copy(alpha = 0.06f)
-                                else Color.White.copy(alpha = 0.72f)
-                            )
-                            .border(
-                                1.dp,
-                                if (dark) Color.White.copy(alpha = 0.22f)
-                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                                CircleShape
-                            )
-                            .clickable { onOpenTeam() }
-                            .padding(vertical = 14.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        MarkasIcon(
-                            kind = MarkasIconKind.CHAT,
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            size = 19.dp
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = strings.team,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
+
             }
         }
 
@@ -844,5 +793,36 @@ private fun SlotNameDialog(
                 enabled = name.isNotBlank() && proxyValid
             ) { Text(strings.save) }
         }
+    }
+}
+
+@Composable
+private fun HeaderIconButton(
+    kind: MarkasIconKind,
+    dark: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(
+                if (dark) Color.White.copy(alpha = 0.06f)
+                else Color.White.copy(alpha = 0.72f)
+            )
+            .border(
+                1.dp,
+                if (dark) Color.White.copy(alpha = 0.16f)
+                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                CircleShape
+            )
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        MarkasIcon(
+            kind = kind,
+            tint = MaterialTheme.colorScheme.onBackground,
+            size = 19.dp
+        )
     }
 }

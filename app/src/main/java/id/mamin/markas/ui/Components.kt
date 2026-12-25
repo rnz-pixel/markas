@@ -94,7 +94,11 @@ fun SlotAvatar(slot: Slot, size: Dp = 52.dp) {
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(bg)
+            .background(
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    listOf(bg, fg.copy(alpha = 0.55f))
+                )
+            )
             .border(1.5.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
@@ -469,11 +473,12 @@ fun MarkasIcon(
                 }
             }
             MarkasIconKind.GEAR -> {
-                drawCircle(tint, radius = w * 0.16f, center = Offset(0.5f * w, 0.5f * h), style = stroke)
+                drawCircle(tint, radius = w * 0.13f, center = Offset(0.5f * w, 0.5f * h), style = stroke)
+                drawCircle(tint, radius = w * 0.30f, center = Offset(0.5f * w, 0.5f * h), style = stroke)
                 for (i in 0 until 8) {
                     val angle = Math.toRadians((i * 45).toDouble())
                     val inner = 0.30f
-                    val outer = 0.42f
+                    val outer = 0.40f
                     line(
                         0.5f + inner * kotlin.math.cos(angle).toFloat(),
                         0.5f + inner * kotlin.math.sin(angle).toFloat(),

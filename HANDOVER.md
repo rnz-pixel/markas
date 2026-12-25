@@ -249,3 +249,6 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 
 - UI Tim + header 2026-12-25 (v0.5.38): kartu tim gradasi
   violet-pink seperti preview, header layar gaya preview.
+
+- UI lebih dekat preview 2026-12-25 (v0.5.39): Broadcast/Team jadi
+  ikon header, avatar gradasi, ikon gear diperbaiki.
