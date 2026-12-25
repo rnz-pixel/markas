@@ -23,6 +23,31 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
+import com.markas.app.R
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -564,81 +589,25 @@ fun WebViewScreen(
         }
     }
 
-    Column(
+    fun reloadSlot() {
+        loadError = null
+        if (webViewRef == null || !webViewCache.containsKey(slot.id)) {
+            SlotWebViewGenerations.bump(slot.id)
+            generation = SlotWebViewGenerations.of(slot.id)
+        } else {
+            webViewRef?.reload()
+        }
+    }
+    var menuOpen by remember(slot.id) { mutableStateOf(false) }
+    BackHandler(enabled = menuOpen) { menuOpen = false }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding()
+            .imePadding()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(onClick = { exit() }) {
-                Text(text = "<  ${strings.back}", fontWeight = FontWeight.Bold)
-            }
-            SlotAvatar(slot, size = 36.dp)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp)
-            ) {
-                Text(
-                    text = slot.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-                Text(
-                    text = if (isolated) strings.isolatedProfile
-                    else strings.sharedProfileWarning,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (isolated) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.error,
-                    maxLines = 2
-                )
-                if (pageTitle.isNotBlank()) {
-                    Text(
-                        text = pageTitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-            }
-            val headerContext = androidx.compose.ui.platform.LocalContext.current
-            TextButton(onClick = { openCustomTab(headerContext) }) {
-                Text(strings.openInBrowser)
-            }
-            TextButton(onClick = {
-                loadError = null
-                if (webViewRef == null || !webViewCache.containsKey(slot.id)) {
-                    SlotWebViewGenerations.bump(slot.id)
-                    generation = SlotWebViewGenerations.of(slot.id)
-                } else {
-                    webViewRef?.reload()
-                }
-            }) {
-                Text(strings.reload)
-            }
-        }
-
-        if (progress in 1..99) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
-
-        if (proxyUnsupported) {
-            Text(
-                text = "Proxy tidak didukung WebView perangkat ini. " +
-                    "Halaman tidak dimuat agar tidak konek langsung " +
-                    "tanpa proxy.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(16.dp)
-            )
-        }
-
-        Box(modifier = Modifier.weight(1f)) {
+        Box(modifier = Modifier.fillMaxSize()) {
             androidx.compose.runtime.key(generation) {
             AndroidView(
                 factory = { context ->
@@ -831,9 +800,207 @@ fun WebViewScreen(
                 }
             }
         }
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (progress in 1..99) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            if (!isolated) {
+                Text(
+                    text = strings.sharedProfileWarning,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.errorContainer)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+            if (proxyUnsupported) {
+                Text(
+                    text = "Proxy tidak didukung WebView perangkat ini. " +
+                        "Halaman tidak dimuat agar tidak konek langsung " +
+                        "tanpa proxy.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.errorContainer)
+                        .padding(16.dp)
+                )
+            }
+        }
+
+        FloatingSlotButton(
+            slotName = slot.name,
+            strings = strings,
+            menuOpen = menuOpen,
+            onMenuOpenChange = { menuOpen = it },
+            onBack = { exit() },
+            onReload = { reloadSlot() },
+            onOpenInBrowser = { openCustomTab(context) }
+        )
     }
 
     ApprovalDialog(strings)
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
+    slotName: String,
+    strings: Strings,
+    menuOpen: Boolean,
+    onMenuOpenChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onReload: () -> Unit,
+    onOpenInBrowser: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember {
+        context.getSharedPreferences("floating_slot_button", 0)
+    }
+    var containerW by remember { mutableIntStateOf(0) }
+    var containerH by remember { mutableIntStateOf(0) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val buttonPx = with(density) { 52.dp.roundToPx() }
+    val marginPx = with(density) { 12.dp.roundToPx() }
+    var fx by remember {
+        mutableFloatStateOf(prefs.getFloat("fx", 1f))
+    }
+    var fy by remember {
+        mutableFloatStateOf(prefs.getFloat("fy", 0.45f))
+    }
+    var dragging by remember { mutableStateOf(false) }
+    var idle by remember { mutableStateOf(false) }
+    LaunchedEffect(menuOpen, dragging, fx, fy) {
+        idle = false
+        if (!menuOpen && !dragging) {
+            kotlinx.coroutines.delay(3000)
+            idle = true
+        }
+    }
+    val logo = remember {
+        ContextCompat.getDrawable(context, R.mipmap.ic_launcher)
+            ?.toBitmap()?.asImageBitmap()
+    }
+    // Full-size transparent layer only to measure; it does not consume
+    // touches outside the button/menu.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { containerW = it.width; containerH = it.height }
+    ) {
+        if (containerW > 0 && containerH > 0) {
+            val maxX = (containerW - buttonPx - marginPx).coerceAtLeast(marginPx)
+            val maxY = (containerH - buttonPx - marginPx).coerceAtLeast(marginPx)
+            val x = (marginPx + fx * (maxX - marginPx)).roundToInt()
+                .coerceIn(marginPx, maxX)
+            val y = (marginPx + fy * (maxY - marginPx)).roundToInt()
+                .coerceIn(marginPx, maxY)
+            if (menuOpen) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember {
+                                MutableInteractionSource()
+                            },
+                            indication = null
+                        ) { onMenuOpenChange(false) }
+                )
+                val menuOnRight = fx > 0.5f
+                Card(
+                    modifier = Modifier.offset {
+                        IntOffset(
+                            if (menuOnRight) {
+                                (x - with(density) { 196.dp.roundToPx() })
+                                    .coerceAtLeast(marginPx)
+                            } else {
+                                x + buttonPx + marginPx
+                            },
+                            y.coerceIn(
+                                marginPx,
+                                (containerH - with(density) {
+                                    220.dp.roundToPx()
+                                }).coerceAtLeast(marginPx)
+                            )
+                        )
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    elevation = CardDefaults.cardElevation(8.dp)
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Text(
+                            text = slotName,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(
+                                horizontal = 12.dp, vertical = 8.dp
+                            )
+                        )
+                        TextButton(onClick = {
+                            onMenuOpenChange(false); onBack()
+                        }) { Text(strings.back) }
+                        TextButton(onClick = {
+                            onMenuOpenChange(false); onReload()
+                        }) { Text(strings.reload) }
+                        TextButton(onClick = {
+                            onMenuOpenChange(false); onOpenInBrowser()
+                        }) { Text(strings.openInBrowser) }
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(x, y) }
+                    .size(52.dp)
+                    .alpha(if (idle && !menuOpen) 0.55f else 1f)
+                    .shadow(8.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .clickable { onMenuOpenChange(!menuOpen) }
+                    .pointerInput(containerW, containerH) {
+                        detectDragGestures(
+                            onDragStart = { dragging = true },
+                            onDragEnd = {
+                                dragging = false
+                                fx = if (fx < 0.5f) 0f else 1f
+                                prefs.edit().putFloat("fx", fx)
+                                    .putFloat("fy", fy).apply()
+                            },
+                            onDragCancel = { dragging = false },
+                            onDrag = { change, drag ->
+                                change.consume()
+                                val rangeX = (maxX - marginPx)
+                                    .coerceAtLeast(1)
+                                val rangeY = (maxY - marginPx)
+                                    .coerceAtLeast(1)
+                                fx = (fx + drag.x / rangeX)
+                                    .coerceIn(0f, 1f)
+                                fy = (fy + drag.y / rangeY)
+                                    .coerceIn(0f, 1f)
+                            }
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (logo != null) {
+                    Image(
+                        bitmap = logo,
+                        contentDescription = slotName,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                    )
+                } else {
+                    Text("M", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
 }
 
 @Composable

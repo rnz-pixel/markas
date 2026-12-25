@@ -196,3 +196,9 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - Blob token fix 2026-12-25 (v0.5.27): JS pemanggil saveBase64 kini
   membuat token UUID sekali pakai, mendaftarkannya ke pendingBlobTokens,
   dan mengirimnya sebagai argumen pertama (audit v0.5.26).
+
+- Floating slot button 2026-12-25 (v0.5.28): header slot dihapus,
+  halaman penuh di bawah status bar; tombol bulat 52dp logo app
+  (drawable ic_launcher toBitmap) bisa digeser, snap tepi, posisi
+  disimpan, transparan saat idle, menu Back/Reload/Open in browser;
+  progress, error, proxy warning, sharedProfileWarning banner tetap.
