@@ -426,6 +426,11 @@ fun WebViewScreen(
                                 url, contentDisposition,
                                 mime
                             )
+                        // One-time token: only this app-initiated
+                        // blob download may call saveBase64.
+                        val token = java.util.UUID
+                            .randomUUID().toString()
+                        chooserHolder.pendingBlobTokens.add(token)
                         webView.evaluateJavascript(
                             "(async()=>{try{" +
                                 "const r=await fetch(" +
@@ -438,6 +443,9 @@ fun WebViewScreen(
                                 "const s=rd.result;" +
                                 "MarkasDownloads" +
                                 ".saveBase64(" +
+                                org.json.JSONObject
+                                    .quote(token) +
+                                "," +
                                 org.json.JSONObject
                                     .quote(name) +
                                 "," +

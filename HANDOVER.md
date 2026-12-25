@@ -192,3 +192,7 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   schema.sql: members_select/insert diperketat, alter publication
   dibungkus do/exception duplicate_object (file saja, tidak dijalankan
   ke database live).
+
+- Blob token fix 2026-12-25 (v0.5.27): JS pemanggil saveBase64 kini
+  membuat token UUID sekali pakai, mendaftarkannya ke pendingBlobTokens,
+  dan mengirimnya sebagai argumen pertama (audit v0.5.26).
