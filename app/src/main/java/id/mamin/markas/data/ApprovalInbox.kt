@@ -50,16 +50,23 @@ object ApprovalInbox {
 
     private var nextId = 1L
 
-    fun enqueueWeb(slotName: String, request: PermissionRequest) {
-        pending.add(Pending.Web(nextId++, slotName, request))
+    fun enqueueWeb(
+        slotName: String,
+        request: PermissionRequest
+    ): Pending.Web {
+        val item = Pending.Web(nextId++, slotName, request)
+        pending.add(item)
+        return item
     }
 
     fun enqueueGeo(
         slotName: String,
         origin: String,
         callback: GeolocationPermissions.Callback
-    ) {
-        pending.add(Pending.Geo(nextId++, slotName, origin, callback))
+    ): Pending.Geo {
+        val item = Pending.Geo(nextId++, slotName, origin, callback)
+        pending.add(item)
+        return item
     }
 
     /** Record the user's decision; granting itself is done by the caller. */

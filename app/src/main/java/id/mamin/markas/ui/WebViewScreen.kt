@@ -440,14 +440,24 @@ fun WebViewScreen(
 
             // Manual approval inbox: never auto-grant.
             override fun onPermissionRequest(request: PermissionRequest) {
-                ApprovalInbox.enqueueWeb(slot.name, request)
+                val item = ApprovalInbox.enqueueWeb(slot.name, request)
+                chooserHolder.context?.let { ctx ->
+                    com.markas.app.data.ApprovalNotifier
+                        .notifyPending(ctx, item, slot.id)
+                }
             }
 
             override fun onGeolocationPermissionsShowPrompt(
                 origin: String,
                 callback: GeolocationPermissions.Callback
             ) {
-                ApprovalInbox.enqueueGeo(slot.name, origin, callback)
+                val item = ApprovalInbox.enqueueGeo(
+                    slot.name, origin, callback
+                )
+                chooserHolder.context?.let { ctx ->
+                    com.markas.app.data.ApprovalNotifier
+                        .notifyPending(ctx, item, slot.id)
+                }
             }
         }
         webView.addJavascriptInterface(

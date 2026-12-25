@@ -231,3 +231,7 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   aktif; download coroutine; unit test ProxyManager + lint config;
   ROADMAP diperbarui. Workflow CI ditambah lint+test via web UI.
   Mixed content ditahan atas keputusan user.
+
+- Notifikasi approval 2026-12-25 (v0.5.35): ApprovalNotifier,
+  channel importance high, ketuk buka slot, izin POST_NOTIFICATIONS
+  diminta sekali di MarkasApp. Tetap manual, tidak auto-approve.

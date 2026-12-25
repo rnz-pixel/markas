@@ -74,6 +74,23 @@ private enum class Overlay { NONE, BROADCAST, TEAM }
 @Composable
 fun MarkasApp(store: MarkasStore) {
     val context = LocalContext.current
+    val notifLauncher = androidx.activity.compose
+        .rememberLauncherForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts
+                .RequestPermission()
+        ) { }
+    LaunchedEffect(Unit) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notifLauncher.launch(
+                android.Manifest.permission.POST_NOTIFICATIONS
+            )
+        }
+    }
     val scope = rememberCoroutineScope()
 
     val slots by store.slots.collectAsState(initial = emptyList())
