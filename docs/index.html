@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://wwsrdagtqiqqwfbyhyxp.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Markas Room</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #101418; color: #e8edf2; font: 16px/1.45 system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  h2 { font-size: 16px; margin: 0; }
+  form, .box { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  label { font-size: 14px; color: #a9b6c2; }
+  input, select, textarea, button { font: inherit; color: inherit; border-radius: 8px; border: 1px solid #33404c; padding: 10px; width: 100%; }
+  input, select, textarea { background: #171d23; }
+  button { background: #2563eb; border-color: #2563eb; color: #fff; cursor: pointer; }
+  button.plain { background: transparent; border-color: #33404c; color: inherit; }
+  button:disabled { opacity: .5; }
+  [hidden] { display: none !important; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+  .top button { width: auto; }
+  #status { min-height: 1.4em; margin: 0 0 8px; color: #86efac; }
+  #status.bad { color: #fca5a5; }
+  #messages { list-style: none; margin: 0 0 14px; padding: 0; max-height: 50vh; overflow-y: auto; }
+  #messages li { background: #171d23; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
+  #messages li.me { background: #1e2c45; }
+  #messages b { font-size: 13px; color: #a9b6c2; }
+  #messages div { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Markas Room</h1>
+  <p id="status" role="status"></p>
+
+  <form id="loginForm">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit">Masuk</button>
+  </form>
+
+  <section id="app" hidden>
+    <div class="top">
+      <span id="who"></span>
+      <button id="logout" type="button" class="plain">Keluar</button>
+    </div>
+
+    <form id="nameForm">
+      <label for="name">Nama di room</label>
+      <input id="name" maxlength="40" required>
+      <button type="submit" class="plain">Simpan nama</button>
+    </form>
+
+    <form id="joinForm">
+      <label for="teamId">Gabung tim lain (Team ID)</label>
+      <input id="teamId" autocomplete="off">
+      <button type="submit" class="plain">Gabung tim</button>
+    </form>
+
+    <div class="box">
+      <label for="room">Room</label>
+      <select id="room"></select>
+      <button id="reload" type="button" class="plain">Muat ulang daftar room</button>
+      <label for="invite">Link undangan tim ini (siapa pun yang punya link dan akun bisa gabung)</label>
+      <input id="invite" readonly>
+    </div>
+
+    <h2>Chat</h2>
+    <ul id="messages" aria-live="polite"></ul>
+    <form id="sendForm">
+      <label for="body">Pesan</label>
+      <textarea id="body" rows="3" maxlength="4000" required></textarea>
+      <button id="send" type="submit">Kirim</button>
+    </form>
+  </section>
+</main>
+
+<script>
+'use strict';
+// Publishable key: memang untuk dipasang di aplikasi (sama dengan yang ada di APK).
+// Jangan pernah taruh service_role/secret key di file ini.
+const BASE = 'https://wwsrdagtqiqqwfbyhyxp.supabase.co';
+const KEY = 'sb_publishable_COjI4s5FwXFcMtscow6cSQ_PATjqxiJ';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const POLL_MS = 4000;
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let session = readSession();
+let rooms = [];
+let timer = null;
+let shown = '';
+let refreshing = null;
+
+function readSession() {
+  try { return JSON.parse(sessionStorage.getItem('markas-room')); } catch (e) { return null; }
+}
+function writeSession() {
+  try {
+    if (session) sessionStorage.setItem('markas-room', JSON.stringify(session));
+    else sessionStorage.removeItem('markas-room');
+  } catch (e) { /* mode privat: sesi cukup di memori */ }
+}
+function say(text, bad) {
+  $('status').textContent = text || '';
+  $('status').className = bad ? 'bad' : '';
+}
+
+async function call(path, opt = {}, retried = false) {
+  const headers = { apikey: KEY };
+  if (opt.body) headers['Content-Type'] = 'application/json';
+  if (opt.prefer) headers.Prefer = opt.prefer;
+  if (!opt.anon && session) headers.Authorization = 'Bearer ' + session.access_token;
+  const res = await fetch(BASE + path, {
+    method: opt.method || 'GET',
+    headers,
+    body: opt.body ? JSON.stringify(opt.body) : undefined
+  });
+  if (res.status === 401 && !opt.anon && !retried) {
+    if (await refresh()) return call(path, opt, true);
+    throw new Error('Sesi habis, masuk lagi.');
+  }
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { /* bukan JSON */ }
+  if (!res.ok) {
+    throw new Error((data && (data.msg || data.error_description || data.message)) || 'HTTP ' + res.status);
+  }
+  return data;
+}
+
+async function getToken(grant, body) {
+  const data = await call('/auth/v1/token?grant_type=' + grant, { method: 'POST', body, anon: true });
+  session = {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    id: data.user.id,
+    email: data.user.email
+  };
+  writeSession();
+}
+
+function refresh() {
+  if (!session) return Promise.resolve(false);
+  refreshing = refreshing || getToken('refresh_token', { refresh_token: session.refresh_token })
+    .then(() => true, e => {
+      if (e instanceof TypeError) throw e; // gangguan jaringan: coba lagi nanti
+      logout('Sesi habis, masuk lagi.');
+      return false;
+    })
+    .finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+function saveName(name) {
+  return call('/rest/v1/profiles?on_conflict=id', {
+    method: 'POST',
+    body: { id: session.id, display_name: name },
+    prefer: 'resolution=merge-duplicates,return=minimal'
+  });
+}
+
+async function ensureProfile() {
+  const rows = await call('/rest/v1/profiles?select=display_name&id=eq.' + session.id);
+  let name = rows[0] && rows[0].display_name;
+  if (!name) {
+    name = session.email.split('@')[0].split('+').pop();
+    await saveName(name);
+  }
+  $('name').value = name;
+  $('who').textContent = 'Masuk sebagai ' + name;
+}
+
+async function join(teamId) {
+  if (!UUID.test(teamId)) throw new Error('Team ID nggak valid.');
+  try {
+    await call('/rest/v1/team_members?on_conflict=team_id,user_id', {
+      method: 'POST',
+      body: { team_id: teamId, user_id: session.id, role: 'member' },
+      prefer: 'resolution=ignore-duplicates,return=minimal'
+    });
+  } catch (e) {
+    throw new Error(/foreign key/i.test(e.message) ? 'Team ID nggak ditemukan.' : e.message);
+  }
+}
+
+async function loadRooms(preferTeam) {
+  rooms = await call('/rest/v1/rooms?select=id,name,team_id,teams(name)&order=created_at.asc');
+  const select = $('room');
+  const wanted = select.value || params.get('room');
+  select.replaceChildren(...rooms.map(r => new Option((r.teams ? r.teams.name + ' / ' : '') + r.name, r.id)));
+  if (!rooms.length) select.add(new Option('Belum ada room', ''));
+  const pick = rooms.find(r => r.team_id === preferTeam && r.id === wanted)
+    || rooms.find(r => r.team_id === preferTeam)
+    || rooms.find(r => r.id === wanted);
+  if (pick) select.value = pick.id;
+  roomChanged();
+}
+
+function roomChanged() {
+  const room = rooms.find(r => r.id === $('room').value);
+  $('invite').value = room ? location.origin + location.pathname + '?team=' + room.team_id : '';
+  $('send').disabled = !room;
+  shown = '';
+  $('messages').replaceChildren();
+}
+
+async function loadMessages() {
+  const room = $('room').value;
+  if (!room) return;
+  const rows = await call('/rest/v1/messages?select=id,author_id,body,created_at,profiles(display_name)'
+    + '&room_id=eq.' + room + '&order=created_at.desc&limit=50');
+  if (room !== $('room').value || !session) return;
+  render(rows.reverse());
+}
+
+function render(rows) {
+  const signature = rows.map(m => m.id).join();
+  if (signature === shown) return;
+  const list = $('messages');
+  const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+  shown = signature;
+  list.replaceChildren(...rows.map(m => {
+    const item = document.createElement('li');
+    if (m.author_id === session.id) item.className = 'me';
+    const head = document.createElement('b');
+    const time = new Date(m.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    head.textContent = ((m.profiles && m.profiles.display_name) || 'Tanpa nama') + ' · ' + time;
+    const body = document.createElement('div');
+    body.textContent = m.body;
+    item.append(head, body);
+    return item;
+  }));
+  if (atBottom) list.scrollTop = list.scrollHeight;
+}
+
+async function poll() {
+  clearTimeout(timer);
+  if (!session) return;
+  try { await loadMessages(); } catch (e) { say(e.message, true); }
+  clearTimeout(timer);
+  if (session) timer = setTimeout(poll, POLL_MS);
+}
+
+async function start() {
+  $('loginForm').hidden = true;
+  $('app').hidden = false;
+  say('Memuat...');
+  await ensureProfile();
+  let invited = params.get('team');
+  let notice = '';
+  let failed = false;
+  if (invited) {
+    try {
+      await join(invited);
+      notice = 'Sudah gabung ke tim dari link.';
+    } catch (e) {
+      notice = e.message;
+      failed = true;
+      invited = null;
+    }
+  }
+  await loadRooms(invited);
+  say(notice, failed);
+  poll();
+}
+
+function logout(message) {
+  session = null;
+  writeSession();
+  clearTimeout(timer);
+  rooms = [];
+  shown = '';
+  $('messages').replaceChildren();
+  $('room').replaceChildren();
+  $('app').hidden = true;
+  $('loginForm').hidden = false;
+  say(message || '', !!message);
+}
+
+function submit(formId, work) {
+  $(formId).addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = event.target.querySelector('button[type=submit]');
+    button.disabled = true;
+    try { await work(); } catch (e) { say(e.message, true); }
+    button.disabled = false;
+    if (formId === 'sendForm') $('send').disabled = !$('room').value;
+  });
+}
+
+submit('loginForm', async () => {
+  say('Masuk...');
+  await getToken('password', { email: $('email').value.trim(), password: $('password').value });
+  $('password').value = '';
+  await start();
+});
+submit('nameForm', async () => {
+  const name = $('name').value.trim();
+  if (!name) return;
+  await saveName(name);
+  $('who').textContent = 'Masuk sebagai ' + name;
+  shown = '';
+  say('Nama disimpan.');
+  poll();
+});
+submit('joinForm', async () => {
+  const id = $('teamId').value.trim();
+  await join(id);
+  $('teamId').value = '';
+  await loadRooms(id);
+  say('Sudah gabung.');
+  poll();
+});
+submit('sendForm', async () => {
+  const text = $('body').value.trim();
+  const room = $('room').value;
+  if (!text || !room) return;
+  await call('/rest/v1/messages', {
+    method: 'POST',
+    body: { room_id: room, author_id: session.id, body: text },
+    prefer: 'return=minimal'
+  });
+  $('body').value = '';
+  say('Terkirim.');
+  await poll();
+});
+
+$('room').addEventListener('change', () => { roomChanged(); poll(); });
+$('reload').addEventListener('click', () => loadRooms().then(poll, e => say(e.message, true)));
+$('logout').addEventListener('click', () => logout());
+
+if (session) start().catch(e => say(e.message, true));
+</script>
+</body>
+</html>
