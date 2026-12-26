@@ -264,3 +264,4 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - Drag & drop slot 2026-12-26 (v0.5.43): pensil edit, handle ≡,
   kartu bergetar, yang diseret mengecil+transparan, avatar squircle
   glass + pilihan bentuk Squircle/Ring/Orb per slot.
+- Dialog edit samakan demo 2026-12-26 (v0.5.44): preview avatar besar.

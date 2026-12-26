@@ -630,6 +630,32 @@ private fun SlotNameDialog(
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
+        if (initialColorIndex != null) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .size(72.dp)
+                    .clip(
+                        if (shape == 0) RoundedCornerShape(percent = 35)
+                        else CircleShape
+                    )
+                    .background(Brush.linearGradient(avatarGradient(colorIndex)))
+                    .border(
+                        if (shape == 1) 3.dp else 1.dp,
+                        Color.White.copy(alpha = 0.5f),
+                        if (shape == 0) RoundedCornerShape(percent = 35)
+                        else CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = slotInitials(name.ifBlank { "?" }),
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
@@ -654,8 +680,8 @@ private fun SlotNameDialog(
                 for (index in 0 until avatarPaletteSize) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(percent = 35))
                             .background(Brush.linearGradient(avatarGradient(index)))
                             .border(
                                 width = if (index == colorIndex) 2.5.dp else 1.dp,
@@ -664,7 +690,7 @@ private fun SlotNameDialog(
                                 } else {
                                     Color.White.copy(alpha = 0.25f)
                                 },
-                                shape = CircleShape
+                                shape = RoundedCornerShape(percent = 35)
                             )
                             .clickable {
                                 colorIndex = index
