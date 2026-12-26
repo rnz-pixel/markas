@@ -1,0 +1,7 @@
+appId: com.markas.app
+---
+- launchApp
+- assertVisible: "MARKAS"
+- tapOn: "Monitor"
+- tapOn: "Sessions"
+- tapOn: "Settings"

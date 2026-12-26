@@ -2,6 +2,20 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("io.gitlab.arturbosch.detekt") version "1.23.8"
+    id("org.jlleitschuh.gradle.ktlint") version "12.2.0"
+    id("app.cash.paparazzi") version "1.3.5"
+}
+
+// Quality gates start report-only: existing code gets a baseline pass
+// before these are allowed to fail CI.
+detekt {
+    ignoreFailures = true
+    buildUponDefaultConfig = true
+}
+ktlint {
+    ignoreFailures.set(true)
+    android.set(true)
 }
 
 android {
@@ -12,8 +26,8 @@ android {
         applicationId = "com.markas.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 46
-        versionName = "0.5.40"
+        versionCode = 47
+        versionName = "0.5.41"
 
         // Team backend (Supabase). The publishable key is public client
         // configuration designed to ship in the app, with row level security
@@ -108,5 +122,7 @@ dependencies {
     // WebSocket transport for Supabase Realtime chat.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    // Debug-only memory leak detection; never ships in release.
+    debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
     testImplementation("junit:junit:4.13.2")
 }
