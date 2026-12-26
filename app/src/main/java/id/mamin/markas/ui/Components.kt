@@ -108,12 +108,21 @@ fun slotInitials(name: String): String = name.trim()
 
 @Composable
 fun SlotAvatar(slot: Slot, size: Dp = 52.dp) {
+    val shape = when (slot.avatarShape) {
+        1 -> CircleShape
+        2 -> CircleShape
+        else -> RoundedCornerShape(percent = 35)
+    }
     Box(
         modifier = Modifier
             .size(size)
-            .clip(CircleShape)
+            .clip(shape)
             .background(Brush.linearGradient(avatarGradient(slot.colorIndex)))
-            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+            .border(
+                if (slot.avatarShape == 1) 2.5.dp else 1.dp,
+                Color.White.copy(alpha = 0.45f),
+                shape
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -574,7 +583,7 @@ fun DashedCard(
 
 enum class MarkasIconKind {
     PERSON, PULSE, GRID, GEAR, PLAY, CHAT, PERSON_PLUS, HASH, SWAP, BOX, LIST, USERS, GLOBE, BACK,
-    CHEVRON_UP, CHEVRON_DOWN, BELL, LAYERS, PLUS, CHEVRON_RIGHT, PENCIL, RESET
+    CHEVRON_UP, CHEVRON_DOWN, BELL, LAYERS, PLUS, CHEVRON_RIGHT, PENCIL, RESET, HANDLE
 }
 
 /**
@@ -810,6 +819,11 @@ fun MarkasIcon(
                     topLeft = Offset(0.22f * w, 0.22f * h),
                     size = androidx.compose.ui.geometry.Size(0.56f * w, 0.56f * h), style = stroke)
                 path(listOf(0.78f to 0.14f, 0.80f to 0.34f, 0.60f to 0.30f))
+            }
+            MarkasIconKind.HANDLE -> {
+                line(0.24f, 0.32f, 0.76f, 0.32f)
+                line(0.24f, 0.50f, 0.76f, 0.50f)
+                line(0.24f, 0.68f, 0.76f, 0.68f)
             }
             MarkasIconKind.PLUS -> {
                 line(0.5f, 0.18f, 0.5f, 0.82f)

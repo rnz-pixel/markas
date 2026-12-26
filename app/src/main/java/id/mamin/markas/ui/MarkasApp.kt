@@ -460,6 +460,20 @@ fun MarkasApp(store: MarkasStore) {
                                                     }
                                                 }
                                             },
+                                            onReorderSlots = { ordered ->
+                                                updateSlots { ordered }
+                                            },
+                                            onSlotShape = { slot, shape ->
+                                                updateSlots { list ->
+                                                    list.map {
+                                                        if (it.id == slot.id) {
+                                                            it.copy(avatarShape = shape)
+                                                        } else {
+                                                            it
+                                                        }
+                                                    }
+                                                }
+                                            },
                                             onOpenBroadcast = {
                                                 overlayOrdinal = Overlay.BROADCAST.ordinal
                                             },

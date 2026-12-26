@@ -4,7 +4,22 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +84,8 @@ fun AccountsScreen(
     onMoveSlot: (Slot, Int) -> Unit,
     onSlotColor: (Slot, Int) -> Unit,
     onSlotProxy: (Slot, String) -> Unit,
+    onReorderSlots: (List<Slot>) -> Unit = {},
+    onSlotShape: (Slot, Int) -> Unit = { _, _ -> },
     onOpenBroadcast: () -> Unit,
     onOpenTeam: () -> Unit
 ) {
@@ -80,6 +97,11 @@ fun AccountsScreen(
     val activeCount = slots.count { it.sessionActive }
     // The account used last gets the glowing edge.
     val focusId = slots.filter { it.sessionActive }.maxByOrNull { it.lastOpenedAt }?.id
+    var orderedSlots by remember { mutableStateOf(slots) }
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(slots) {
+        if (draggingId == null) orderedSlots = slots
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -185,12 +207,37 @@ fun AccountsScreen(
             }
         }
 
-        itemsIndexed(slots, key = { _, slot -> slot.id }) { index, slot ->
+        itemsIndexed(orderedSlots, key = { _, slot -> slot.id }) { index, slot ->
             val interactionSource = remember { MutableInteractionSource() }
             val status = slot.status(workingIds)
+            val isDragging = draggingId == slot.id
+            var dragOffset by remember(slot.id) { mutableFloatStateOf(0f) }
+            var itemHeight by remember(slot.id) { mutableStateOf(1) }
+            val wiggleTransition = rememberInfiniteTransition(label = "wiggle")
+            val wiggle by wiggleTransition.animateFloat(
+                initialValue = -0.6f,
+                targetValue = 0.6f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 140),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "wiggleAngle"
+            )
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onSizeChanged { itemHeight = it.height }
+                    .offset { IntOffset(0, if (isDragging) dragOffset.roundToInt() else 0) }
+                    .graphicsLayer {
+                        scaleX = if (isDragging) 0.96f else 1f
+                        scaleY = if (isDragging) 0.96f else 1f
+                        alpha = if (isDragging) 0.75f else 1f
+                        rotationZ = if (draggingId != null && !isDragging) {
+                            if (index % 2 == 0) wiggle else -wiggle
+                        } else {
+                            0f
+                        }
+                    }
                     .pressScale(interactionSource)
                     .animateContentSize(animationSpec = MarkasMotion.morphSize),
                 highlight = slot.id == focusId
@@ -249,64 +296,78 @@ fun AccountsScreen(
                             SlotStatus.NOT_LOGGED_IN -> strings.statusNotLoggedIn
                         }
                     )
-                    var menuOpen by remember { mutableStateOf(false) }
-                    Box {
-                        Text(
-                            text = "•••",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable { menuOpen = true }
-                                .padding(horizontal = 8.dp, vertical = 10.dp)
+                    val haptics = LocalHapticFeedback.current
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .clickable { editingSlot = slot },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        MarkasIcon(
+                            kind = MarkasIconKind.PENCIL,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            size = 18.dp
                         )
-                        androidx.compose.material3.DropdownMenu(
-                            expanded = menuOpen,
-                            onDismissRequest = { menuOpen = false }
-                        ) {
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(strings.edit) },
-                                leadingIcon = {
-                                    MarkasIcon(kind = MarkasIconKind.PENCIL, tint = MaterialTheme.colorScheme.onSurface, size = 18.dp)
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    editingSlot = slot
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(strings.moveUp) },
-                                leadingIcon = {
-                                    MarkasIcon(kind = MarkasIconKind.CHEVRON_UP, tint = MaterialTheme.colorScheme.onSurface, size = 18.dp)
-                                },
-                                enabled = index > 0,
-                                onClick = {
-                                    menuOpen = false
-                                    onMoveSlot(slot, -1)
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(strings.moveDown) },
-                                leadingIcon = {
-                                    MarkasIcon(kind = MarkasIconKind.CHEVRON_DOWN, tint = MaterialTheme.colorScheme.onSurface, size = 18.dp)
-                                },
-                                enabled = index < slots.lastIndex,
-                                onClick = {
-                                    menuOpen = false
-                                    onMoveSlot(slot, 1)
-                                }
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(strings.reset, color = Color(0xFFF472B6)) },
-                                leadingIcon = {
-                                    MarkasIcon(kind = MarkasIconKind.RESET, tint = Color(0xFFF472B6), size = 18.dp)
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    resettingSlot = slot
-                                }
-                            )
-                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .pointerInput(slot.id) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        draggingId = slot.id
+                                        dragOffset = 0f
+                                        haptics.performHapticFeedback(
+                                            HapticFeedbackType.LongPress
+                                        )
+                                    },
+                                    onDragEnd = {
+                                        draggingId = null
+                                        dragOffset = 0f
+                                        onReorderSlots(orderedSlots)
+                                    },
+                                    onDragCancel = {
+                                        draggingId = null
+                                        dragOffset = 0f
+                                        orderedSlots = slots
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        dragOffset += dragAmount.y
+                                        val current = orderedSlots
+                                            .indexOfFirst { it.id == slot.id }
+                                        val step = itemHeight + 12
+                                        if (dragOffset > step / 2 &&
+                                            current < orderedSlots.lastIndex
+                                        ) {
+                                            orderedSlots = orderedSlots
+                                                .toMutableList().apply {
+                                                    val moved = removeAt(current)
+                                                    add(current + 1, moved)
+                                                }
+                                            dragOffset -= step
+                                        } else if (dragOffset < -step / 2 &&
+                                            current > 0
+                                        ) {
+                                            orderedSlots = orderedSlots
+                                                .toMutableList().apply {
+                                                    val moved = removeAt(current)
+                                                    add(current - 1, moved)
+                                                }
+                                            dragOffset += step
+                                        }
+                                    }
+                                )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        MarkasIcon(
+                            kind = MarkasIconKind.HANDLE,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            size = 20.dp
+                        )
                     }
                 }
             }
@@ -396,6 +457,12 @@ fun AccountsScreen(
             onColorChange = { colorIndex -> onSlotColor(slot, colorIndex) },
             initialProxy = slot.proxy,
             onProxyChange = { proxy -> onSlotProxy(slot, proxy) },
+            initialShape = slot.avatarShape,
+            onShapeChange = { shape -> onSlotShape(slot, shape) },
+            onReset = {
+                editingSlot = null
+                resettingSlot = slot
+            },
             onDelete = {
                 editingSlot = null
                 deletingSlot = slot
@@ -547,11 +614,15 @@ private fun SlotNameDialog(
     initialColorIndex: Int? = null,
     onColorChange: ((Int) -> Unit)? = null,
     initialProxy: String? = null,
-    onProxyChange: ((String) -> Unit)? = null
+    onProxyChange: ((String) -> Unit)? = null,
+    initialShape: Int? = null,
+    onShapeChange: ((Int) -> Unit)? = null,
+    onReset: (() -> Unit)? = null
 ) {
     var name by remember { mutableStateOf(initialName) }
     var colorIndex by remember { mutableStateOf(initialColorIndex ?: 0) }
     var proxy by remember { mutableStateOf(initialProxy ?: "") }
+    var shape by remember { mutableStateOf(initialShape ?: 0) }
     val proxyValid = com.markas.app.data.ProxyManager.isValid(proxy)
     AnimatedDialog(onDismiss = onDismiss) {
         Text(
@@ -603,6 +674,45 @@ private fun SlotNameDialog(
                 }
             }
         }
+        if (initialShape != null && onShapeChange != null) {
+            Row(
+                modifier = Modifier.padding(top = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                listOf("Squircle", "Ring", "Orb").forEachIndexed { index, label ->
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (shape == index) {
+                            FontWeight.Bold
+                        } else {
+                            FontWeight.Normal
+                        },
+                        color = if (shape == index) {
+                            Color(0xFFF472B6)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .border(
+                                1.dp,
+                                if (shape == index) {
+                                    Color(0xFFF472B6)
+                                } else {
+                                    Color.White.copy(alpha = 0.25f)
+                                },
+                                RoundedCornerShape(999.dp)
+                            )
+                            .clickable {
+                                shape = index
+                                onShapeChange(index)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
         if (initialProxy != null && onProxyChange != null) {
             OutlinedTextField(
                 value = proxy,
@@ -625,6 +735,11 @@ private fun SlotNameDialog(
                 .padding(top = 18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (onReset != null) {
+                TextButton(onClick = onReset) {
+                    Text(text = strings.reset, color = Color(0xFFF472B6))
+                }
+            }
             if (onDelete != null) {
                 TextButton(onClick = onDelete) {
                     Text(

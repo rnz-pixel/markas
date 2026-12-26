@@ -135,6 +135,7 @@ class MarkasStore(context: Context) {
                     .put("totalDurationMs", slot.totalDurationMs)
                     .put("sessionActive", slot.sessionActive)
                     .put("proxy", slot.proxy)
+                    .put("avatarShape", slot.avatarShape)
             )
         }
         return array.toString()
@@ -155,7 +156,8 @@ class MarkasStore(context: Context) {
                     openCount = o.optInt("openCount", 0),
                     totalDurationMs = o.optLong("totalDurationMs", 0L),
                     sessionActive = o.optBoolean("sessionActive", false),
-                    proxy = o.optString("proxy", "")
+                    proxy = o.optString("proxy", ""),
+                    avatarShape = o.optInt("avatarShape", 0)
                 )
             }.filter { it.id.isNotBlank() }
         } catch (e: Exception) {

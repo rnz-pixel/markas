@@ -11,7 +11,9 @@ data class Slot(
     val totalDurationMs: Long = 0L,
     val sessionActive: Boolean = false,
     /** Manual proxy for this slot, e.g. socks5://host:1080; blank = inherit global. */
-    val proxy: String = ""
+    val proxy: String = "",
+    /** Avatar shape: 0 squircle, 1 ring, 2 orb. */
+    val avatarShape: Int = 0
 )
 
 enum class SlotStatus { NOT_LOGGED_IN, ACTIVE, WORKING }
@@ -45,6 +47,6 @@ data class AppSettings(
 )
 
 object AppInfo {
-    const val VERSION_NAME = "0.5.42"
+    const val VERSION_NAME = "0.5.43"
     const val HOME_URL = "https://muse.ai"
 }

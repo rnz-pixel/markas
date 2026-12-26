@@ -261,3 +261,6 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   LeakCanary debug, Paparazzi, Maestro smoke flow, Renovate config.
   Graphify terinstall lokal di mesin Muse, graph di luar repo.
 - Menu slot berikon 2026-12-26 (v0.5.42): Edit/Move/Reset ada ikonnya.
+- Drag & drop slot 2026-12-26 (v0.5.43): pensil edit, handle ≡,
+  kartu bergetar, yang diseret mengecil+transparan, avatar squircle
+  glass + pilihan bentuk Squircle/Ring/Orb per slot.
