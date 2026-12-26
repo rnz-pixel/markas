@@ -280,11 +280,12 @@ fun AccountsScreen(
                             } else {
                                 strings.neverOpened
                             },
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 3.dp)
+                            modifier = Modifier.padding(top = 2.dp)
                         )
                     }
                     Spacer(Modifier.width(8.dp))

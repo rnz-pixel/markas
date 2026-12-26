@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -113,18 +114,57 @@ fun SlotAvatar(slot: Slot, size: Dp = 52.dp) {
         2 -> CircleShape
         else -> RoundedCornerShape(percent = 35)
     }
+    val gradient = avatarGradient(slot.colorIndex)
     Box(
         modifier = Modifier
             .size(size)
+            .shadow(
+                elevation = 10.dp,
+                shape = shape,
+                ambientColor = gradient.first().copy(alpha = 0.65f),
+                spotColor = gradient.last().copy(alpha = 0.65f)
+            )
             .clip(shape)
-            .background(Brush.linearGradient(avatarGradient(slot.colorIndex)))
+            .background(Brush.linearGradient(gradient))
             .border(
                 if (slot.avatarShape == 1) 2.5.dp else 1.dp,
-                Color.White.copy(alpha = 0.45f),
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.85f),
+                        Color.White.copy(alpha = 0.15f)
+                    )
+                ),
                 shape
             ),
         contentAlignment = Alignment.Center
     ) {
+        // Glass highlight: soft white sheen across the top half.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.38f),
+                            Color.White.copy(alpha = 0.05f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        // Inner glow pooling at the bottom edge.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        listOf(
+                            Color.Transparent,
+                            gradient.last().copy(alpha = 0.35f)
+                        )
+                    )
+                )
+        )
         Text(
             text = slotInitials(slot.name),
             color = Color.White,
@@ -821,9 +861,9 @@ fun MarkasIcon(
                 path(listOf(0.78f to 0.14f, 0.80f to 0.34f, 0.60f to 0.30f))
             }
             MarkasIconKind.HANDLE -> {
-                line(0.24f, 0.32f, 0.76f, 0.32f)
-                line(0.24f, 0.50f, 0.76f, 0.50f)
-                line(0.24f, 0.68f, 0.76f, 0.68f)
+                // Demo style: two short rounded bars, like a queue handle.
+                line(0.28f, 0.40f, 0.72f, 0.40f)
+                line(0.28f, 0.60f, 0.72f, 0.60f)
             }
             MarkasIconKind.PLUS -> {
                 line(0.5f, 0.18f, 0.5f, 0.82f)
