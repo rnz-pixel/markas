@@ -26,8 +26,8 @@ android {
         applicationId = "com.markas.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 47
-        versionName = "0.5.41"
+        versionCode = 48
+        versionName = "0.5.42"
 
         // Team backend (Supabase). The publishable key is public client
         // configuration designed to ship in the app, with row level security

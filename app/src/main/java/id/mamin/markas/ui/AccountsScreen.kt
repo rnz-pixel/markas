@@ -266,6 +266,9 @@ fun AccountsScreen(
                         ) {
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(strings.edit) },
+                                leadingIcon = {
+                                    MarkasIcon(kind = MarkasIconKind.PENCIL, tint = MaterialTheme.colorScheme.onSurface, size = 18.dp)
+                                },
                                 onClick = {
                                     menuOpen = false
                                     editingSlot = slot
@@ -273,6 +276,9 @@ fun AccountsScreen(
                             )
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(strings.moveUp) },
+                                leadingIcon = {
+                                    MarkasIcon(kind = MarkasIconKind.CHEVRON_UP, tint = MaterialTheme.colorScheme.onSurface, size = 18.dp)
+                                },
                                 enabled = index > 0,
                                 onClick = {
                                     menuOpen = false
@@ -281,6 +287,9 @@ fun AccountsScreen(
                             )
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(strings.moveDown) },
+                                leadingIcon = {
+                                    MarkasIcon(kind = MarkasIconKind.CHEVRON_DOWN, tint = MaterialTheme.colorScheme.onSurface, size = 18.dp)
+                                },
                                 enabled = index < slots.lastIndex,
                                 onClick = {
                                     menuOpen = false
@@ -289,6 +298,9 @@ fun AccountsScreen(
                             )
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(strings.reset, color = Color(0xFFF472B6)) },
+                                leadingIcon = {
+                                    MarkasIcon(kind = MarkasIconKind.RESET, tint = Color(0xFFF472B6), size = 18.dp)
+                                },
                                 onClick = {
                                     menuOpen = false
                                     resettingSlot = slot

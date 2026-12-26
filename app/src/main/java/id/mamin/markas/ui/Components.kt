@@ -574,7 +574,7 @@ fun DashedCard(
 
 enum class MarkasIconKind {
     PERSON, PULSE, GRID, GEAR, PLAY, CHAT, PERSON_PLUS, HASH, SWAP, BOX, LIST, USERS, GLOBE, BACK,
-    CHEVRON_UP, CHEVRON_DOWN, BELL, LAYERS, PLUS, CHEVRON_RIGHT
+    CHEVRON_UP, CHEVRON_DOWN, BELL, LAYERS, PLUS, CHEVRON_RIGHT, PENCIL, RESET
 }
 
 /**
@@ -800,6 +800,16 @@ fun MarkasIcon(
             }
             MarkasIconKind.CHEVRON_RIGHT -> {
                 path(listOf(0.38f to 0.22f, 0.64f to 0.5f, 0.38f to 0.78f))
+            }
+            MarkasIconKind.PENCIL -> {
+                path(listOf(0.20f to 0.80f, 0.24f to 0.62f, 0.62f to 0.24f, 0.76f to 0.38f, 0.38f to 0.76f, 0.20f to 0.80f))
+                line(0.56f, 0.30f, 0.70f, 0.44f)
+            }
+            MarkasIconKind.RESET -> {
+                drawArc(tint, startAngle = -40f, sweepAngle = 290f, useCenter = false,
+                    topLeft = Offset(0.22f * w, 0.22f * h),
+                    size = androidx.compose.ui.geometry.Size(0.56f * w, 0.56f * h), style = stroke)
+                path(listOf(0.78f to 0.14f, 0.80f to 0.34f, 0.60f to 0.30f))
             }
             MarkasIconKind.PLUS -> {
                 line(0.5f, 0.18f, 0.5f, 0.82f)

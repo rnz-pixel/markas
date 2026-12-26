@@ -260,3 +260,4 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - Tooling 2026-12-26 (v0.5.41): detekt + ktlint (report-only dulu),
   LeakCanary debug, Paparazzi, Maestro smoke flow, Renovate config.
   Graphify terinstall lokal di mesin Muse, graph di luar repo.
+- Menu slot berikon 2026-12-26 (v0.5.42): Edit/Move/Reset ada ikonnya.
