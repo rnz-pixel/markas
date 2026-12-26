@@ -18,6 +18,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -59,28 +60,38 @@ object MarkasMotion {
 }
 
 // Markas identity: purple-pink-black gradient with a white-pink M, matching the logo.
-private val Violet = Color(0xFF7C3AED)
+val MarkasViolet = Color(0xFF7C3AED)
+val MarkasPink = Color(0xFFEC4899)
+
+/** The one accent gradient: primary buttons, selected chips, highlights. */
+val MarkasGradient: Brush = Brush.horizontalGradient(listOf(MarkasViolet, MarkasPink))
+
+private val Violet = MarkasViolet
 private val VioletBright = Color(0xFFA78BFA)
 private val Pink = Color(0xFFEC4899)
-private val PinkSoft = Color(0xFFF9A8D4)
 
 private val DarkColors = darkColorScheme(
     primary = Pink,
-    onPrimary = Color(0xFF2A0A1A),
-    primaryContainer = Color(0xFF4A1030),
-    onPrimaryContainer = Color(0xFFFBCFE8),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF4A1A5E),
+    onPrimaryContainer = Color(0xFFF5D0FE),
     secondary = VioletBright,
     onSecondary = Color(0xFF1E0A3D),
     secondaryContainer = Color(0xFF2E1065),
     onSecondaryContainer = Color(0xFFDDD6FE),
-    background = Color(0xFF070408),
-    onBackground = Color(0xFFF5EEF7),
-    surface = Color(0xFF140A1A),
-    onSurface = Color(0xFFF5EEF7),
-    surfaceVariant = Color(0xFF241430),
-    onSurfaceVariant = Color(0xFFCDB8DC),
-    outline = Color(0xFF4A2E5C),
-    outlineVariant = Color(0xFF331E42),
+    background = Color(0xFF0C0517),
+    onBackground = Color(0xFFF6F1FF),
+    surface = Color(0xFF180D2A),
+    onSurface = Color(0xFFF6F1FF),
+    surfaceVariant = Color(0xFF251540),
+    onSurfaceVariant = Color(0xFFB9A8D6),
+    surfaceContainerLowest = Color(0xFF0A0413),
+    surfaceContainerLow = Color(0xFF140A24),
+    surfaceContainer = Color(0xFF1C1030),
+    surfaceContainerHigh = Color(0xFF24163C),
+    surfaceContainerHighest = Color(0xFF2D1C49),
+    outline = Color(0xFF5B3F85),
+    outlineVariant = Color(0xFF3A2759),
     error = Color(0xFFF2B8B5),
     onError = Color(0xFF601410)
 )
@@ -107,9 +118,9 @@ private val LightColors = lightColorScheme(
 )
 
 private val MarkasShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp)
 )
 
 @Composable

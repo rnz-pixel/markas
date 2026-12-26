@@ -101,8 +101,7 @@ class SlotActivity : ComponentActivity() {
                                                 it.copy(
                                                     totalDurationMs =
                                                         it.totalDurationMs +
-                                                            durationMs,
-                                                    sessionActive = false
+                                                            durationMs
                                                 )
                                             } else {
                                                 it
@@ -110,8 +109,6 @@ class SlotActivity : ComponentActivity() {
                                         }
                                     }
                                 }
-                                com.markas.app.ui.WorkingSlots
-                                    .clear(slot.id)
                             },
                             onExit = { durationMs ->
                                 CoroutineScope(Dispatchers.IO).launch {

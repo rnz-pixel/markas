@@ -45,6 +45,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -54,7 +59,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.markas.app.data.ContentStockItem
 import com.markas.app.data.Team
 import com.markas.app.data.TeamErrorKind
@@ -845,20 +849,7 @@ private fun TeamRow(strings: Strings, team: Team, onClick: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.07f))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                MarkasIcon(
-                    kind = MarkasIconKind.USERS,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    size = 22.dp
-                )
-            }
+            IconTile(MarkasIconKind.USERS, size = 44.dp, gradient = true)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -875,10 +866,10 @@ private fun TeamRow(strings: Strings, team: Team, onClick: () -> Unit) {
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
-            Text(
-                text = "›",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            MarkasIcon(
+                kind = MarkasIconKind.CHEVRON_RIGHT,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                size = 18.dp
             )
         }
     }
@@ -1009,61 +1000,73 @@ private fun TeamDetail(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(
-                    androidx.compose.foundation.shape
-                        .RoundedCornerShape(24.dp)
-                )
+                .clip(RoundedCornerShape(24.dp))
                 .background(
-                    androidx.compose.ui.graphics.Brush.linearGradient(
-                        listOf(
-                            androidx.compose.ui.graphics.Color(0xFF4C1D95),
-                            androidx.compose.ui.graphics.Color(0xFF7C3AED),
-                            androidx.compose.ui.graphics.Color(0xFFDB2777)
-                        )
+                    Brush.linearGradient(
+                        listOf(Color(0xFF4C1D95), Color(0xFF7C3AED), Color(0xFFDB2777))
                     )
                 )
+                .drawBehind {
+                    // Soft bubbles, like light caught in the glass.
+                    val glow = Color.White.copy(alpha = 0.09f)
+                    drawCircle(glow, size.width * 0.26f, Offset(size.width * 0.92f, size.height * 0.10f))
+                    drawCircle(glow, size.width * 0.15f, Offset(size.width * 0.68f, size.height * 0.26f))
+                    drawCircle(glow, size.width * 0.06f, Offset(size.width * 0.55f, size.height * 0.08f))
+                }
         ) {
             Column(Modifier.padding(20.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    MarkasIcon(kind = MarkasIconKind.USERS, tint = Color.White, size = 22.dp)
+                }
                 Text(
                     text = team.name,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = androidx.compose.ui.graphics.Color.White
+                    color = Color.White,
+                    modifier = Modifier.padding(top = 14.dp)
                 )
                 Text(
-                    text = strings.roleLabel(team.myRole) +
-                        " • ${members.size} anggota • " +
-                        "${rooms.size} ruang chat",
+                    text = strings.roleLabel(team.myRole) + " • " +
+                        String.format(strings.teamSummary, members.size, rooms.size),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.padding(top = 2.dp)
                 )
-                Spacer(Modifier.height(12.dp))
                 Text(
-                    text = strings.teamIdLabel.uppercase(),
-                    style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 2.sp),
+                    text = strings.teamIdLabel,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(top = 14.dp)
                 )
                 Text(
                     text = team.id,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = 4.dp)
+                    color = Color.White,
+                    modifier = Modifier.padding(top = 2.dp)
                 )
                 Text(
                     text = strings.teamInviteHint,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.75f),
                     modifier = Modifier.padding(top = 6.dp)
                 )
-                Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = {
                         clipboard.setText(AnnotatedString(team.id))
                         Toast.makeText(context, strings.teamIdCopied, Toast.LENGTH_LONG).show()
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color(0xFF3B0764)
+                    ),
+                    modifier = Modifier.padding(top = 14.dp)
                 ) {
                     Text(strings.teamCopyId, fontWeight = FontWeight.Bold)
                 }
@@ -1317,37 +1320,36 @@ private fun TeamStatsCard(
     stock: List<ContentStockItem>,
     skills: List<TeamSkill>
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TeamSectionTitle(strings.teamStats)
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile(MarkasIconKind.USERS, strings.statMembers, members.size, Modifier.weight(1f))
+            StatTile(MarkasIconKind.CHAT, strings.statMessages, messageCount, Modifier.weight(1f))
+            StatTile(MarkasIconKind.HASH, strings.statRooms, roomCount, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile(MarkasIconKind.BOX, strings.statStock, stock.size, Modifier.weight(1f))
+            StatTile(MarkasIconKind.LIST, strings.statSkills, skills.size, Modifier.weight(1f))
+        }
+        if (members.isNotEmpty()) {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    StatTile(strings.statMembers, members.size)
-                    StatTile(strings.statRooms, roomCount)
-                    StatTile(strings.statMessages, messageCount)
-                    StatTile(strings.statStock, stock.size)
-                    StatTile(strings.statSkills, skills.size)
-                }
-                if (members.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (member in members) {
-                            Text(
-                                text = String.format(
-                                    strings.statContribution,
-                                    member.displayName,
-                                    stock.count { it.createdById == member.userId },
-                                    skills.count { it.assigneeId == member.userId }
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    for (member in members) {
+                        Text(
+                            text = String.format(
+                                strings.statContribution,
+                                member.displayName,
+                                stock.count { it.createdById == member.userId },
+                                skills.count { it.assigneeId == member.userId }
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -1356,7 +1358,12 @@ private fun TeamStatsCard(
 }
 
 @Composable
-private fun StatTile(label: String, value: Int?) {
+private fun StatTile(
+    kind: MarkasIconKind,
+    label: String,
+    value: Int?,
+    modifier: Modifier = Modifier
+) {
     // Count-up: starts at 0 on first composition and eases into the real
     // value; later changes animate from the previous number.
     val animated by animateIntAsState(
@@ -1364,67 +1371,77 @@ private fun StatTile(label: String, value: Int?) {
         animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
         label = "statCountUp"
     )
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = if (value == null) "…" else animated.toString(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    GlassCard(modifier = modifier) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            MarkasIcon(kind = kind, tint = MaterialTheme.colorScheme.secondary, size = 20.dp)
+            Text(
+                text = if (value == null) "…" else animated.toString(),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
 @Composable
 private fun MemberRow(strings: Strings, member: TeamMember) {
-    val (bg, fg) = avatarColors(member.userId.hashCode())
-    val initials = member.displayName.trim()
-        .split(Regex("\\s+"))
-        .filter { it.isNotEmpty() }
-        .take(2)
-        .joinToString("") { it.first().uppercaseChar().toString() }
-        .ifEmpty { "?" }
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(bg),
+                    .background(
+                        Brush.linearGradient(avatarGradient(member.userId.hashCode()))
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = initials,
-                    color = fg,
+                    text = slotInitials(member.displayName),
+                    color = Color.White,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
             }
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = member.displayName,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
-                )
-                Text(
-                    text = strings.roleLabel(member.role),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
+            Text(
+                text = member.displayName,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = strings.roleLabel(member.role),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f))
+                    .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            )
         }
     }
 }
@@ -1438,20 +1455,7 @@ private fun RoomRow(strings: Strings, room: TeamRoom, onClick: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.07f))
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                MarkasIcon(
-                    kind = MarkasIconKind.HASH,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    size = 22.dp
-                )
-            }
+            IconTile(MarkasIconKind.HASH, size = 44.dp, gradient = true)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -1468,10 +1472,10 @@ private fun RoomRow(strings: Strings, room: TeamRoom, onClick: () -> Unit) {
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
-            Text(
-                text = "›",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            MarkasIcon(
+                kind = MarkasIconKind.CHEVRON_RIGHT,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                size = 18.dp
             )
         }
     }
@@ -1802,7 +1806,7 @@ fun OverlayHeader(
         }
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = 4.sp),
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Black,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(top = 18.dp)
@@ -1819,10 +1823,10 @@ fun OverlayHeader(
 @Composable
 private fun TeamSectionTitle(title: String) {
     Text(
-        text = title.uppercase(),
-        style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 2.sp),
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
     )
 }

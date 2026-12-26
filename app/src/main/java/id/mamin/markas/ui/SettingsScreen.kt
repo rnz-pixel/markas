@@ -16,7 +16,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Switch
@@ -33,6 +32,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import com.markas.app.data.AppInfo
 import android.content.Intent
 import android.net.Uri
@@ -100,27 +109,25 @@ fun SettingsScreen(
 
         item {
             SettingsCard(title = strings.wallpaper) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SelectChip(
-                        label = strings.wallpaperAurora,
-                        selected = settings.wallpaper == "aurora",
-                        onClick = { onSettingsChange(settings.copy(wallpaper = "aurora")) }
-                    )
-                    SelectChip(
-                        label = strings.wallpaperSunset,
-                        selected = settings.wallpaper == "sunset",
-                        onClick = { onSettingsChange(settings.copy(wallpaper = "sunset")) }
-                    )
-                    SelectChip(
-                        label = strings.wallpaperOcean,
-                        selected = settings.wallpaper == "ocean",
-                        onClick = { onSettingsChange(settings.copy(wallpaper = "ocean")) }
-                    )
-                    SelectChip(
-                        label = strings.wallpaperMono,
-                        selected = settings.wallpaper == "mono",
-                        onClick = { onSettingsChange(settings.copy(wallpaper = "mono")) }
-                    )
+                val options = listOf(
+                    "aurora" to strings.wallpaperAurora,
+                    "sunset" to strings.wallpaperSunset,
+                    "ocean" to strings.wallpaperOcean,
+                    "mono" to strings.wallpaperMono
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    for ((key, label) in options) {
+                        val preview = wallpaperColors(key, true)
+                        WallpaperDot(
+                            colors = listOf(preview[3], preview[4]),
+                            label = label,
+                            selected = settings.wallpaper == key,
+                            onClick = { onSettingsChange(settings.copy(wallpaper = key)) }
+                        )
+                    }
                 }
             }
         }
@@ -135,6 +142,13 @@ fun SettingsScreen(
                     value = proxy,
                     onValueChange = { proxy = it },
                     placeholder = { Text(strings.proxyHint) },
+                    leadingIcon = {
+                        MarkasIcon(
+                            kind = MarkasIconKind.GLOBE,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            size = 20.dp
+                        )
+                    },
                     supportingText = { if (!valid) Text(strings.proxyInvalid) },
                     isError = !valid,
                     singleLine = true,
@@ -151,48 +165,68 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsCard(title = strings.warmWebViews) {
+            // 1 - 3 - 5 - unlimited (stored as 0).
+            val stops = listOf(1, 3, 5, 0)
+            val current = if (settings.warmWebViews in stops) settings.warmWebViews else 3
+            SettingsCard(
+                title = strings.warmWebViews,
+                trailing = {
+                    Text(
+                        text = when (current) {
+                            0 -> strings.unlimited
+                            1 -> strings.slotOne
+                            else -> String.format(strings.slotMany, current)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MarkasGradient)
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
+            ) {
                 Text(
                     text = strings.warmWebViewsDesc,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 10.dp)
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
-                // Discord-style stepped slider: 1 - 3 - 5 - unlimited.
-                val stops = listOf(1, 3, 5, 0)
-                val stopIndex = stops.indexOf(settings.warmWebViews)
-                    .takeIf { it >= 0 } ?: 1
-                Slider(
-                    value = stopIndex.toFloat(),
-                    onValueChange = { value ->
-                        val next = stops[value.toInt().coerceIn(0, stops.lastIndex)]
-                        if (next != settings.warmWebViews) {
-                            onSettingsChange(settings.copy(warmWebViews = next))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    for (count in stops) {
+                        val selected = count == current
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .then(
+                                    if (selected) Modifier.background(MarkasGradient)
+                                    else Modifier
+                                )
+                                .clickable {
+                                    if (!selected) {
+                                        onSettingsChange(settings.copy(warmWebViews = count))
+                                    }
+                                }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (count == 0) "∞" else count.toString(),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (selected) Color.White
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                    },
-                    valueRange = 0f..3f,
-                    steps = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    stops.forEachIndexed { index, count ->
-                        Text(
-                            text = if (count == 0) strings.unlimited
-                            else count.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (index == stopIndex) {
-                                FontWeight.Bold
-                            } else {
-                                FontWeight.Normal
-                            },
-                            color = if (index == stopIndex) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.weight(1f)
-                        )
                     }
                 }
             }
@@ -247,16 +281,20 @@ fun SettingsScreen(
                     androidx.compose.runtime.mutableStateOf(false)
                 }
                 val vpnActive = com.markas.app.data.IpChecker.isVpnActive(context)
-                Text(
-                    text = if (vpnActive) strings.vpnOn else strings.vpnOff,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (vpnActive) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconTile(MarkasIconKind.GLOBE, size = 40.dp, gradient = vpnActive)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = if (vpnActive) strings.vpnOn else strings.vpnOff,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (vpnActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
                 info?.let { ip ->
                     Text(
                         text = ip.ip,
@@ -345,25 +383,74 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsCard(title: String, content: @Composable () -> Unit) {
+private fun SettingsCard(
+    title: String,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
     GlassCard(
                 modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(animationSpec = MarkasMotion.morphSize)
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                trailing?.invoke()
+            }
             Spacer(Modifier.height(12.dp))
             content()
         }
     }
 }
 
+
+@Composable
+private fun WallpaperDot(
+    colors: List<Color>,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .border(
+                    2.dp,
+                    if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                    CircleShape
+                )
+                .padding(5.dp)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(colors)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Text(text = "✓", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+    }
+}
 
 @Composable
 private fun UpdateCheck(strings: Strings) {

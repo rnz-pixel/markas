@@ -1,11 +1,7 @@
 package com.markas.app.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,13 +15,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -39,13 +36,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.markas.app.data.Slot
 import com.markas.app.data.SlotStatus
 import com.markas.app.data.status
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun AccountsScreen(
@@ -64,214 +72,112 @@ fun AccountsScreen(
     onOpenBroadcast: () -> Unit,
     onOpenTeam: () -> Unit
 ) {
-    val dark = isDarkPalette()
     var showAddDialog by remember { mutableStateOf(false) }
     var editingSlot by remember { mutableStateOf<Slot?>(null) }
     var deletingSlot by remember { mutableStateOf<Slot?>(null) }
     var resettingSlot by remember { mutableStateOf<Slot?>(null) }
     var showNotifications by remember { mutableStateOf(false) }
+    val activeCount = slots.count { it.sessionActive }
+    // The account used last gets the glowing edge.
+    val focusId = slots.filter { it.sessionActive }.maxByOrNull { it.lastOpenedAt }?.id
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 36.dp, bottom = 40.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "MARKAS",
-                            style = MaterialTheme.typography
-                                .headlineLarge.copy(
-                                    brush = androidx.compose.ui.graphics
-                                        .Brush.horizontalGradient(
-                                            listOf(
-                                                Color.White,
-                                                Color(0xFFA855F7),
-                                                Color(0xFFDB2777)
-                                            )
-                                        ),
-                                    letterSpacing = 2.sp
-                                ),
-                            fontWeight = FontWeight.Black
-                        )
-                        Text(
-                            text = strings.heroTagline,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme
-                                .onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                    HeaderIconButton(
-                        kind = MarkasIconKind.PLAY,
-                        dark = dark,
-                        onClick = onOpenBroadcast
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Wordmark()
+                    Text(
+                        text = strings.tagline,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp)
                     )
-                    Spacer(Modifier.width(8.dp))
-                    HeaderIconButton(
-                        kind = MarkasIconKind.CHAT,
-                        dark = dark,
-                        onClick = onOpenTeam
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (dark) Color.White.copy(alpha = 0.06f)
-                                else Color.White.copy(alpha = 0.72f)
-                            )
-                            .border(
-                                1.dp,
-                                if (dark) Color.White.copy(alpha = 0.16f)
-                                else MaterialTheme.colorScheme.outline
-                                    .copy(alpha = 0.35f),
-                                CircleShape
-                            )
-                            .clickable { showNotifications = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MarkasIcon(
-                            kind = MarkasIconKind.BELL,
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            size = 21.dp
-                        )
-                        val pendingCount =
-                            com.markas.app.data.ApprovalInbox.pending.size
-                        if (pendingCount > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(18.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFDB2777)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = pendingCount.toString(),
-                                    color = Color.White,
-                                    style = MaterialTheme.typography
-                                        .labelSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
                 }
-                Spacer(Modifier.height(20.dp))
-                // Summary card like the preview: real slot counts,
-                // ring shows the share of slots currently active.
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = if (slots.isEmpty()) {
-                                    "0 slot digunakan"
-                                } else {
-                                    "${slots.size} slot digunakan"
-                                },
-                                style = MaterialTheme.typography
-                                    .titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${workingIds.size} sedang " +
-                                    "bekerja • " +
-                                    "${slots.count { it.sessionActive }} aktif",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme
-                                    .onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
-                        val fraction = if (slots.isEmpty()) 0f else {
-                            slots.count { it.sessionActive }
-                                .toFloat() / slots.size
-                        }
-                        Box(
-                            modifier = Modifier.size(64.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            androidx.compose.foundation.Canvas(
-                                Modifier.size(64.dp)
-                            ) {
-                                drawCircle(
-                                    color = Color.White
-                                        .copy(alpha = 0.12f),
-                                    style = androidx.compose.ui.graphics
-                                        .drawscope.Stroke(width = 8f)
-                                )
-                                drawArc(
-                                    brush = androidx.compose.ui.graphics
-                                        .Brush.sweepGradient(
-                                            listOf(
-                                                Color(0xFF7C3AED),
-                                                Color(0xFFDB2777)
-                                            )
-                                        ),
-                                    startAngle = -90f,
-                                    sweepAngle = 360f * fraction,
-                                    useCenter = false,
-                                    style = androidx.compose.ui.graphics
-                                        .drawscope.Stroke(
-                                            width = 8f,
-                                            cap = androidx.compose.ui
-                                                .graphics.StrokeCap.Round
-                                        )
-                                )
-                            }
-                            Text(
-                                text = "${(fraction * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-
+                BellButton(
+                    count = com.markas.app.data.ApprovalInbox.pending.size,
+                    onClick = { showNotifications = true }
+                )
             }
         }
 
         item {
-            AnimatedVisibility(
-                visible = slots.isEmpty(),
-                enter = fadeIn(MarkasMotion.fade) + expandVertically(MarkasMotion.morphSize),
-                exit = fadeOut(MarkasMotion.fadeFast) + shrinkVertically(MarkasMotion.morphSize)
-            ) {
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(20.dp)) {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconTile(MarkasIconKind.LAYERS)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            text = strings.emptySlotsTitle,
+                            text = String.format(strings.slotsUsed, slots.size),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = String.format(strings.activeWorking, activeCount, slots.size - activeCount),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                    GradientRing(
+                        fraction = if (slots.isEmpty()) 0f
+                        else activeCount.toFloat() / slots.size
+                    )
+                }
+            }
+        }
+
+        if (slots.isEmpty()) {
+            item {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        AccountsIllustration()
+                        Text(
+                            text = strings.emptySlotsTitle,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 8.dp)
                         )
                         Text(
                             text = strings.emptySlotsBody,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 6.dp)
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                        GradientButton(
+                            text = strings.newAccount,
+                            icon = MarkasIconKind.PLUS,
+                            onClick = { showAddDialog = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 18.dp)
                         )
                     }
                 }
             }
-        }
-
-        if (slots.isNotEmpty()) {
+        } else {
             item {
                 Text(
-                    text = "Daftar Akun",
+                    text = strings.accountList,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 6.dp)
@@ -286,7 +192,8 @@ fun AccountsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .pressScale(interactionSource)
-                    .animateContentSize(animationSpec = MarkasMotion.morphSize)
+                    .animateContentSize(animationSpec = MarkasMotion.morphSize),
+                highlight = slot.id == focusId
             ) {
                 Row(
                     modifier = Modifier
@@ -295,72 +202,63 @@ fun AccountsScreen(
                             interactionSource = interactionSource,
                             indication = null
                         ) { onOpenSlot(slot) }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(start = 14.dp, top = 14.dp, end = 6.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SlotAvatar(slot)
-                    Spacer(Modifier.width(14.dp))
+                    Box {
+                        SlotAvatar(slot, size = 50.dp)
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(3.dp)
+                        ) {
+                            StatusDot(status)
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = slot.name,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .padding(top = 5.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    when (status) {
-                                        SlotStatus.WORKING ->
-                                            Color(0xFF22C55E)
-                                                .copy(alpha = 0.16f)
-                                        SlotStatus.ACTIVE ->
-                                            Color(0xFF22C55E)
-                                                .copy(alpha = 0.12f)
-                                        SlotStatus.NOT_LOGGED_IN ->
-                                            Color(0xFFF59E0B)
-                                                .copy(alpha = 0.16f)
-                                    }
-                                )
-                                .padding(
-                                    horizontal = 8.dp, vertical = 3.dp
-                                )
-                        ) {
-                            StatusDot(status)
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = when (status) {
-                                    SlotStatus.WORKING -> strings.workingNow
-                                    SlotStatus.ACTIVE -> if (slot.lastOpenedAt > 0L) {
-                                        String.format(
-                                            strings.activeLastOpened,
-                                            formatTime(slot.lastOpenedAt)
-                                        )
-                                    } else {
-                                        strings.statusActive
-                                    }
-                                    SlotStatus.NOT_LOGGED_IN -> strings.statusNotLoggedIn
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                        }
+                        Text(
+                            text = if (slot.lastOpenedAt > 0L) {
+                                String.format(strings.openedShort, shortDate(slot.lastOpenedAt, language))
+                            } else {
+                                strings.neverOpened
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 3.dp)
+                        )
                     }
+                    Spacer(Modifier.width(8.dp))
+                    StatusPill(
+                        status = status,
+                        label = when (status) {
+                            SlotStatus.WORKING -> strings.workingNow
+                            SlotStatus.ACTIVE -> strings.statusActive
+                            SlotStatus.NOT_LOGGED_IN -> strings.statusNotLoggedIn
+                        }
+                    )
                     var menuOpen by remember { mutableStateOf(false) }
                     Box {
                         Text(
                             text = "•••",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme
-                                .onSurfaceVariant,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable { menuOpen = true }
-                                .padding(horizontal = 8.dp, vertical = 8.dp)
+                                .padding(horizontal = 8.dp, vertical = 10.dp)
                         )
                         androidx.compose.material3.DropdownMenu(
                             expanded = menuOpen,
@@ -374,7 +272,7 @@ fun AccountsScreen(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Naik") },
+                                text = { Text(strings.moveUp) },
                                 enabled = index > 0,
                                 onClick = {
                                     menuOpen = false
@@ -382,7 +280,7 @@ fun AccountsScreen(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = { Text("Turun") },
+                                text = { Text(strings.moveDown) },
                                 enabled = index < slots.lastIndex,
                                 onClick = {
                                     menuOpen = false
@@ -390,12 +288,7 @@ fun AccountsScreen(
                                 }
                             )
                             androidx.compose.material3.DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        strings.reset,
-                                        color = Color(0xFFF472B6)
-                                    )
-                                },
+                                text = { Text(strings.reset, color = Color(0xFFF472B6)) },
                                 onClick = {
                                     menuOpen = false
                                     resettingSlot = slot
@@ -407,53 +300,37 @@ fun AccountsScreen(
             }
         }
 
-        item {
-            val interactionSource = remember { MutableInteractionSource() }
-            GlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pressScale(interactionSource)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null
-                        ) { showAddDialog = true }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+        if (slots.isNotEmpty()) {
+            item {
+                DashedCard(
+                    onClick = { showAddDialog = true },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.07f))
-                            .border(
-                                1.dp,
-                                Color.White.copy(alpha = 0.18f),
-                                CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        IconTile(MarkasIconKind.PLUS, size = 42.dp, gradient = true)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = strings.newAccount,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = strings.newAccountHint,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
                         MarkasIcon(
-                            kind = MarkasIconKind.PERSON_PLUS,
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            size = 26.dp
-                        )
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = strings.addAccount,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = strings.addAccountSubtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 3.dp)
+                            kind = MarkasIconKind.CHEVRON_RIGHT,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            size = 18.dp
                         )
                     }
                 }
@@ -461,17 +338,20 @@ fun AccountsScreen(
         }
 
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 18.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "MARKAS",
-                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 6.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    modifier = Modifier.padding(start = 6.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ShortcutTile(
+                    kind = MarkasIconKind.USERS,
+                    title = strings.team,
+                    subtitle = strings.teamShortcut,
+                    onClick = onOpenTeam,
+                    modifier = Modifier.weight(1f)
+                )
+                ShortcutTile(
+                    kind = MarkasIconKind.PLAY,
+                    title = strings.tabBroadcast,
+                    subtitle = strings.broadcastShortcut,
+                    onClick = onOpenBroadcast,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -514,7 +394,7 @@ fun AccountsScreen(
     if (showNotifications) {
         AnimatedDialog(onDismiss = { showNotifications = false }) {
             Text(
-                text = "Notifikasi",
+                text = strings.notificationsTitle,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -522,7 +402,7 @@ fun AccountsScreen(
             val history = com.markas.app.data.ApprovalInbox.history
             if (pending.isEmpty() && history.isEmpty()) {
                 Text(
-                    text = "Belum ada notifikasi.",
+                    text = strings.notificationsEmpty,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 10.dp)
@@ -547,7 +427,7 @@ fun AccountsScreen(
                         .padding(14.dp)
                 ) {
                     Text(
-                        text = "Slot ${item.slotName} butuh approval",
+                        text = String.format(strings.approvalNeeded, item.slotName),
                         fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -561,8 +441,8 @@ fun AccountsScreen(
             }
             history.take(10).forEach { decision ->
                 Text(
-                    text = (if (decision.approved) "Disetujui: "
-                    else "Ditolak: ") +
+                    text = (if (decision.approved) strings.approvalApproved
+                    else strings.approvalDenied) + ": " +
                         decision.slotName + " — " +
                         decision.resources.joinToString(", "),
                     style = MaterialTheme.typography.bodySmall,
@@ -644,46 +524,6 @@ fun AccountsScreen(
     }
 }
 
-/** Glass circle chevron for reordering a slot, dimmed at the list ends. */
-@Composable
-private fun MoveSlotButton(
-    kind: MarkasIconKind,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    val dark = isDarkPalette()
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .size(26.dp)
-            .pressScale(interactionSource)
-            .clip(CircleShape)
-            .background(
-                if (dark) Color.White.copy(alpha = 0.07f)
-                else Color.White.copy(alpha = 0.72f)
-            )
-            .border(
-                1.dp,
-                if (dark) Color.White.copy(alpha = 0.16f)
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                CircleShape
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled
-            ) { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        MarkasIcon(
-            kind = kind,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                .copy(alpha = if (enabled) 1f else 0.25f),
-            size = 15.dp
-        )
-    }
-}
-
 @Composable
 private fun SlotNameDialog(
     title: String,
@@ -729,12 +569,11 @@ private fun SlotNameDialog(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 for (index in 0 until avatarPaletteSize) {
-                    val (bg, _) = avatarColors(index)
                     Box(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(bg)
+                            .background(Brush.linearGradient(avatarGradient(index)))
                             .border(
                                 width = if (index == colorIndex) 2.5.dp else 1.dp,
                                 color = if (index == colorIndex) {
@@ -797,32 +636,195 @@ private fun SlotNameDialog(
 }
 
 @Composable
-private fun HeaderIconButton(
+private fun Wordmark() {
+    Text(
+        text = "MARKAS",
+        style = MaterialTheme.typography.headlineLarge.copy(
+            brush = Brush.horizontalGradient(
+                listOf(Color(0xFF8B5CF6), Color(0xFFD946EF), Color(0xFFF472B6))
+            ),
+            fontStyle = FontStyle.Italic,
+            letterSpacing = 1.sp
+        ),
+        fontWeight = FontWeight.Black
+    )
+}
+
+/** Round glass bell with a pink counter for pending approvals. */
+@Composable
+private fun BellButton(count: Int, onClick: () -> Unit) {
+    Box {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+                .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f), CircleShape)
+                .clickable { onClick() },
+            contentAlignment = Alignment.Center
+        ) {
+            MarkasIcon(
+                kind = MarkasIconKind.BELL,
+                tint = MaterialTheme.colorScheme.onBackground,
+                size = 22.dp
+            )
+        }
+        if (count > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(MarkasPink),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = count.toString(),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShortcutTile(
     kind: MarkasIconKind,
-    dark: Boolean,
-    onClick: () -> Unit
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    GlassCard(modifier = modifier, onClick = onClick) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(14.dp)
+        ) {
+            IconTile(kind, size = 38.dp)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2
+            )
+        }
+    }
+}
+
+/** Stack of account cards with a plus badge, drawn entirely in code. */
+@Composable
+private fun AccountsIllustration() {
+    val card = RoundedCornerShape(18.dp)
     Box(
         modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(
-                if (dark) Color.White.copy(alpha = 0.06f)
-                else Color.White.copy(alpha = 0.72f)
-            )
-            .border(
-                1.dp,
-                if (dark) Color.White.copy(alpha = 0.16f)
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                CircleShape
-            )
-            .clickable { onClick() },
+            .fillMaxWidth()
+            .height(168.dp),
         contentAlignment = Alignment.Center
     ) {
-        MarkasIcon(
-            kind = kind,
-            tint = MaterialTheme.colorScheme.onBackground,
-            size = 19.dp
+        Canvas(Modifier.matchParentSize()) {
+            val middle = Offset(size.width / 2, size.height / 2)
+            fun sparkle(dx: Float, dy: Float, radius: Float) {
+                val c = middle + Offset(dx.dp.toPx(), dy.dp.toPx())
+                val r = radius.dp.toPx()
+                val path = Path().apply {
+                    moveTo(c.x, c.y - r)
+                    cubicTo(c.x, c.y, c.x, c.y, c.x + r, c.y)
+                    cubicTo(c.x, c.y, c.x, c.y, c.x, c.y + r)
+                    cubicTo(c.x, c.y, c.x, c.y, c.x - r, c.y)
+                    cubicTo(c.x, c.y, c.x, c.y, c.x, c.y - r)
+                    close()
+                }
+                drawPath(path, Color(0xFFF0ABFC))
+            }
+            sparkle(100f, -62f, 9f)
+            sparkle(116f, -44f, 4f)
+            drawCircle(
+                color = Color(0xFF8B5CF6),
+                radius = 5.dp.toPx(),
+                center = middle + Offset((-114).dp.toPx(), 16.dp.toPx()),
+                style = Stroke(2.dp.toPx())
+            )
+            drawCircle(
+                color = Color(0xFFEC4899),
+                radius = 2.5.dp.toPx(),
+                center = middle + Offset((-94).dp.toPx(), 56.dp.toPx())
+            )
+        }
+        Box(
+            Modifier
+                .offset(x = (-34).dp, y = (-8).dp)
+                .graphicsLayer { rotationZ = -15f }
+                .size(width = 122.dp, height = 112.dp)
+                .clip(card)
+                .background(Brush.linearGradient(listOf(Color(0xFF4C1D95), Color(0xFF7C3AED))))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), card)
         )
+        Box(
+            Modifier
+                .offset(x = (-12).dp, y = (-2).dp)
+                .graphicsLayer { rotationZ = -6f }
+                .size(width = 134.dp, height = 118.dp)
+                .clip(card)
+                .background(Brush.linearGradient(listOf(Color(0xFF6D28D9), Color(0xFFBE185D))))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), card)
+        )
+        Column(
+            Modifier
+                .offset(x = 10.dp, y = 8.dp)
+                .graphicsLayer { rotationZ = 4f }
+                .size(width = 146.dp, height = 116.dp)
+                .clip(card)
+                .background(Brush.linearGradient(listOf(Color(0xFF5B21B6), Color(0xFF3B0764))))
+                .border(1.dp, Color.White.copy(alpha = 0.26f), card)
+                .padding(14.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                MarkasIcon(kind = MarkasIconKind.PERSON, tint = Color.White, size = 24.dp)
+            }
+            Spacer(Modifier.height(12.dp))
+            for (lineWidth in listOf(86.dp, 68.dp)) {
+                Box(
+                    Modifier
+                        .padding(bottom = 8.dp)
+                        .size(width = lineWidth, height = 7.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.3f))
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .offset(x = 76.dp, y = 22.dp)
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(MarkasGradient)
+                .border(2.dp, Color.White.copy(alpha = 0.4f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            MarkasIcon(kind = MarkasIconKind.PLUS, tint = Color.White, size = 24.dp)
+        }
     }
+}
+
+/** Clock time for today, day and month for anything older. */
+private fun shortDate(epochMs: Long, language: String): String {
+    val locale = if (language == "en") Locale.ENGLISH else Locale("id", "ID")
+    val day = SimpleDateFormat("yyyyMMdd", Locale.US)
+    val pattern = if (day.format(Date(epochMs)) == day.format(Date())) "HH:mm" else "d MMM"
+    return SimpleDateFormat(pattern, locale).format(Date(epochMs))
 }

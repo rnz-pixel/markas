@@ -55,12 +55,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.window.Dialog
 import com.markas.app.data.Slot
 import com.markas.app.data.SlotStatus
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Avatar palette: background to foreground pairs, emerald/gold family first. */
 private val AvatarPalette = listOf(
@@ -76,6 +81,21 @@ private val AvatarPalette = listOf(
 
 val avatarPaletteSize: Int get() = AvatarPalette.size
 
+/** Bright two-stop gradients for round avatars, matching the hues above. */
+private val AvatarGradients = listOf(
+    listOf(Color(0xFFDB2777), Color(0xFFF472B6)),
+    listOf(Color(0xFF6D28D9), Color(0xFFA78BFA)),
+    listOf(Color(0xFF0E7490), Color(0xFF22D3EE)),
+    listOf(Color(0xFF9333EA), Color(0xFFE879F9)),
+    listOf(Color(0xFFE11D48), Color(0xFFFB7185)),
+    listOf(Color(0xFFBE185D), Color(0xFFF9A8D4)),
+    listOf(Color(0xFF4C1D95), Color(0xFF8B5CF6)),
+    listOf(Color(0xFF2563EB), Color(0xFF60A5FA))
+)
+
+fun avatarGradient(colorIndex: Int): List<Color> =
+    AvatarGradients[((colorIndex % AvatarGradients.size) + AvatarGradients.size) % AvatarGradients.size]
+
 fun avatarColors(colorIndex: Int): Pair<Color, Color> =
     AvatarPalette[((colorIndex % AvatarPalette.size) + AvatarPalette.size) % AvatarPalette.size]
 
@@ -88,24 +108,19 @@ fun slotInitials(name: String): String = name.trim()
 
 @Composable
 fun SlotAvatar(slot: Slot, size: Dp = 52.dp) {
-    val (bg, fg) = avatarColors(slot.colorIndex)
-    val initials = slotInitials(slot.name)
     Box(
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(
-                androidx.compose.ui.graphics.Brush.linearGradient(
-                    listOf(bg, fg.copy(alpha = 0.55f))
-                )
-            )
-            .border(1.5.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f), CircleShape),
+            .background(Brush.linearGradient(avatarGradient(slot.colorIndex)))
+            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = initials,
-            color = fg,
-            style = MaterialTheme.typography.titleMedium,
+            text = slotInitials(slot.name),
+            color = Color.White,
+            style = if (size < 40.dp) MaterialTheme.typography.labelMedium
+            else MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
     }
@@ -159,22 +174,28 @@ fun StatusChip(status: SlotStatus, strings: Strings) {
 
 @Composable
 fun SelectChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.surfaceVariant,
-        animationSpec = MarkasMotion.themeFade,
-        label = "chipBg"
-    )
+    val dark = isDarkPalette()
     val fg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
+        targetValue = if (selected) Color.White
         else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = MarkasMotion.themeFade,
         label = "chipFg"
     )
+    val base = Modifier.clip(CircleShape)
+    val filled = if (selected) {
+        base.background(MarkasGradient)
+    } else {
+        base.background(
+            if (dark) Color.White.copy(alpha = 0.06f)
+            else MaterialTheme.colorScheme.surfaceVariant
+        ).border(
+            1.dp,
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+            CircleShape
+        )
+    }
     Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(bg)
+        modifier = filled
             .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 9.dp)
     ) {
@@ -183,19 +204,33 @@ fun SelectChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun ScreenHeader(title: String, subtitle: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onBackground
-    )
-    Text(
-        text = subtitle,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
-    )
+fun ScreenHeader(
+    title: String,
+    subtitle: String,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        trailing?.invoke()
+    }
 }
 
 fun formatDateTime(epochMs: Long, language: String): String {
@@ -270,9 +305,8 @@ fun AnimatedDialog(
 fun isDarkPalette(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
 /**
- * Signature Markas backdrop: deep purple at the top, black through the
- * middle, and a soft magenta glow rising from the bottom edge.
- * Static brushes only, nothing animates per frame.
+ * Signature Markas backdrop: deep color base with one glow in the top left
+ * corner and another near the bottom right. Static brushes only.
  */
 @Composable
 fun MarkasBackground(
@@ -281,36 +315,12 @@ fun MarkasBackground(
     content: @Composable () -> Unit
 ) {
     val dark = isDarkPalette()
-    val (top, mid, bottom, glowColor) = when (wallpaper) {
-        "sunset" -> if (dark) {
-            listOf(0xFF3B0A2A, 0xFF12060F, 0xFF2A0E05, 0xFFF97316)
-        } else {
-            listOf(0xFFFFE4E6, 0xFFFFF7ED, 0xFFFFEDD5, 0xFFFB923C)
-        }
-        "ocean" -> if (dark) {
-            listOf(0xFF062A3B, 0xFF04101A, 0xFF03141F, 0xFF0EA5E9)
-        } else {
-            listOf(0xFFE0F2FE, 0xFFF0FDFA, 0xFFCCFBF1, 0xFF38BDF8)
-        }
-        "mono" -> if (dark) {
-            listOf(0xFF1F1F23, 0xFF0A0A0C, 0xFF141416, 0xFFA1A1AA)
-        } else {
-            listOf(0xFFF4F4F5, 0xFFFAFAFA, 0xFFE4E4E7, 0xFF71717A)
-        }
-        else -> if (dark) {
-            listOf(0xFF2A0A4A, 0xFF0B0512, 0xFF1C0516, 0xFFDB2777)
-        } else {
-            listOf(0xFFEDE9FE, 0xFFFBF5FA, 0xFFFCE7F3, 0xFFEC4899)
-        }
-    }
+    val colors = wallpaperColors(wallpaper, dark)
     val base = Brush.verticalGradient(
-        colorStops = arrayOf(
-            0f to Color(top),
-            0.45f to Color(mid),
-            1f to Color(bottom)
-        )
+        colorStops = arrayOf(0f to colors[0], 0.5f to colors[1], 1f to colors[2])
     )
-    val glow = Color(glowColor).copy(alpha = if (dark) 0.34f else 0.16f)
+    val glowTop = colors[3].copy(alpha = if (dark) 0.36f else 0.14f)
+    val glowBottom = colors[4].copy(alpha = if (dark) 0.30f else 0.12f)
     Box(modifier = modifier.fillMaxSize().background(base)) {
         Box(
             modifier = Modifier
@@ -318,9 +328,16 @@ fun MarkasBackground(
                 .drawBehind {
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(glow, Color.Transparent),
-                            center = Offset(size.width / 2f, size.height * 1.08f),
-                            radius = size.width * 1.15f
+                            colors = listOf(glowTop, Color.Transparent),
+                            center = Offset(size.width * 0.05f, size.height * 0.04f),
+                            radius = size.width * 0.95f
+                        )
+                    )
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(glowBottom, Color.Transparent),
+                            center = Offset(size.width * 1.02f, size.height * 0.88f),
+                            radius = size.width * 1.05f
                         )
                     )
                 }
@@ -329,23 +346,69 @@ fun MarkasBackground(
     }
 }
 
-/** Glass surface: translucent dark fill, hairline light border, big radius. */
+/** Top, middle, bottom, upper glow and lower glow of one wallpaper. */
+fun wallpaperColors(wallpaper: String, dark: Boolean): List<Color> = when (wallpaper) {
+    "sunset" -> if (dark) {
+        listOf(Color(0xFF2E0A24), Color(0xFF12060F), Color(0xFF22090A), Color(0xFFF43F5E), Color(0xFFF97316))
+    } else {
+        listOf(Color(0xFFFFE4E6), Color(0xFFFFF7ED), Color(0xFFFFEDD5), Color(0xFFFB7185), Color(0xFFFB923C))
+    }
+    "ocean" -> if (dark) {
+        listOf(Color(0xFF05243A), Color(0xFF04101A), Color(0xFF07122A), Color(0xFF0EA5E9), Color(0xFF6366F1))
+    } else {
+        listOf(Color(0xFFE0F2FE), Color(0xFFF0FDFA), Color(0xFFCCFBF1), Color(0xFF38BDF8), Color(0xFF818CF8))
+    }
+    "mono" -> if (dark) {
+        listOf(Color(0xFF1B1B1F), Color(0xFF0A0A0C), Color(0xFF141416), Color(0xFFA1A1AA), Color(0xFF71717A))
+    } else {
+        listOf(Color(0xFFF4F4F5), Color(0xFFFAFAFA), Color(0xFFE4E4E7), Color(0xFFA1A1AA), Color(0xFF71717A))
+    }
+    else -> if (dark) {
+        listOf(Color(0xFF180733), Color(0xFF0C0517), Color(0xFF17041F), Color(0xFF7C3AED), Color(0xFFDB2777))
+    } else {
+        listOf(Color(0xFFEDE9FE), Color(0xFFFBF5FA), Color(0xFFFCE7F3), Color(0xFF8B5CF6), Color(0xFFEC4899))
+    }
+}
+
+/** Glass surface: translucent fill, light gradient edge, big radius. */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    highlight: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val dark = isDarkPalette()
-    val shape = RoundedCornerShape(20.dp)
-    val fill = if (dark) Color.White.copy(alpha = 0.055f)
-    else Color.White.copy(alpha = 0.72f)
-    val borderColor = if (dark) Color.White.copy(alpha = 0.14f)
-    else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    val shape = RoundedCornerShape(22.dp)
+    val fill = if (dark) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (highlight) 0.11f else 0.075f),
+                Color.White.copy(alpha = 0.03f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.86f), Color.White.copy(alpha = 0.7f))
+        )
+    }
+    val edge: Brush = when {
+        highlight -> Brush.linearGradient(
+            listOf(Color(0xFFA855F7), Color(0xFFEC4899), Color(0xFF7C3AED))
+        )
+        dark -> Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.22f),
+                Color(0xFF8B5CF6).copy(alpha = 0.22f),
+                Color.White.copy(alpha = 0.05f)
+            )
+        )
+        else -> SolidColor(MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+    }
     var boxModifier = modifier
         .clip(shape)
         .background(fill)
-        .border(1.dp, borderColor, shape)
+        .border(if (highlight) 1.5.dp else 1.dp, edge, shape)
     if (onClick != null) {
         boxModifier = boxModifier.clickable { onClick() }
     }
@@ -361,9 +424,157 @@ fun GlassCard(
     }
 }
 
+/** Full-width primary action with the accent gradient. */
+@Composable
+fun GradientButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: MarkasIconKind? = null
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        modifier = modifier
+            .pressScale(interaction)
+            .clip(RoundedCornerShape(18.dp))
+            .background(MarkasGradient)
+            .clickable(interactionSource = interaction, indication = null) { onClick() }
+            .padding(horizontal = 20.dp, vertical = 15.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            MarkasIcon(kind = icon, tint = Color.White, size = 18.dp)
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(
+            text = text,
+            color = Color.White,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+/** Progress ring in the accent gradient with the percentage inside. */
+@Composable
+fun GradientRing(fraction: Float, size: Dp = 68.dp) {
+    val shown by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = MarkasMotion.morph,
+        label = "ring"
+    )
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.size(size)) {
+            val width = 7.dp.toPx()
+            val corner = Offset(width / 2, width / 2)
+            val arcSize = Size(this.size.width - width, this.size.height - width)
+            drawArc(track, 0f, 360f, false, corner, arcSize, style = Stroke(width))
+            rotate(-90f) {
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        listOf(Color(0xFF7C3AED), Color(0xFFEC4899), Color(0xFF7C3AED))
+                    ),
+                    startAngle = 0f,
+                    sweepAngle = 360f * shown.coerceIn(0f, 1f),
+                    useCenter = false,
+                    topLeft = corner,
+                    size = arcSize,
+                    style = Stroke(width, cap = StrokeCap.Round)
+                )
+            }
+        }
+        Text(
+            text = "${(shown.coerceIn(0f, 1f) * 100).roundToInt()}%",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold
+        )
+    }
+}
+
+/** Rounded square holding a line icon, used in cards and rows. */
+@Composable
+fun IconTile(kind: MarkasIconKind, size: Dp = 46.dp, gradient: Boolean = false) {
+    val shape = RoundedCornerShape(size * 0.3f)
+    val base = Modifier.size(size).clip(shape)
+    val tile = if (gradient) {
+        base.background(MarkasGradient)
+    } else {
+        base.background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f))
+            .border(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f), shape)
+    }
+    Box(modifier = tile, contentAlignment = Alignment.Center) {
+        MarkasIcon(
+            kind = kind,
+            tint = if (gradient) Color.White else MaterialTheme.colorScheme.onSurface,
+            size = size * 0.5f
+        )
+    }
+}
+
+/** Colored label next to an account: green active, pink loading, amber logged out. */
+@Composable
+fun StatusPill(status: SlotStatus, label: String) {
+    val color = when (status) {
+        SlotStatus.WORKING -> Color(0xFFF472B6)
+        SlotStatus.ACTIVE -> Color(0xFF34D399)
+        SlotStatus.NOT_LOGGED_IN -> Color(0xFFFBBF24)
+    }
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(color.copy(alpha = 0.14f))
+            .border(1.dp, color.copy(alpha = 0.35f), CircleShape)
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (isDarkPalette()) color else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
+    }
+}
+
+/** Dashed outline card for "add something" actions. */
+@Composable
+fun DashedCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .pressScale(interaction)
+            .clip(RoundedCornerShape(22.dp))
+            .drawBehind {
+                val width = 1.5.dp.toPx()
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(width / 2, width / 2),
+                    size = Size(size.width - width, size.height - width),
+                    cornerRadius = CornerRadius(22.dp.toPx(), 22.dp.toPx()),
+                    style = Stroke(
+                        width = width,
+                        pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(7.dp.toPx(), 6.dp.toPx())
+                        )
+                    )
+                )
+            }
+            .clickable(interactionSource = interaction, indication = null) { onClick() }
+    ) { content() }
+}
+
 enum class MarkasIconKind {
     PERSON, PULSE, GRID, GEAR, PLAY, CHAT, PERSON_PLUS, HASH, SWAP, BOX, LIST, USERS, GLOBE, BACK,
-    CHEVRON_UP, CHEVRON_DOWN, BELL
+    CHEVRON_UP, CHEVRON_DOWN, BELL, LAYERS, PLUS, CHEVRON_RIGHT
 }
 
 /**
@@ -586,6 +797,21 @@ fun MarkasIcon(
             }
             MarkasIconKind.CHEVRON_DOWN -> {
                 path(listOf(0.22f to 0.36f, 0.5f to 0.64f, 0.78f to 0.36f))
+            }
+            MarkasIconKind.CHEVRON_RIGHT -> {
+                path(listOf(0.38f to 0.22f, 0.64f to 0.5f, 0.38f to 0.78f))
+            }
+            MarkasIconKind.PLUS -> {
+                line(0.5f, 0.18f, 0.5f, 0.82f)
+                line(0.18f, 0.5f, 0.82f, 0.5f)
+            }
+            MarkasIconKind.LAYERS -> {
+                path(
+                    listOf(0.50f to 0.12f, 0.90f to 0.32f, 0.50f to 0.52f, 0.10f to 0.32f),
+                    close = true
+                )
+                path(listOf(0.10f to 0.50f, 0.50f to 0.70f, 0.90f to 0.50f))
+                path(listOf(0.10f to 0.68f, 0.50f to 0.88f, 0.90f to 0.68f))
             }
         }
     }

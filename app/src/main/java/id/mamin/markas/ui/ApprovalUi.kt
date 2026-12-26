@@ -109,16 +109,17 @@ import com.markas.app.data.WebProfiles
 fun ApprovalDialog(strings: Strings) {
     val item = ApprovalInbox.pending.firstOrNull() ?: return
     var awaitingRuntime by remember(item.id) { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         if (awaitingRuntime) {
             awaitingRuntime = false
             val granted = results.values.all { it }
-            finishApproval(item, granted)
+            finishApproval(context, item, granted)
         }
     }
-    AnimatedDialog(onDismiss = { finishApproval(item, false) }) {
+    AnimatedDialog(onDismiss = { finishApproval(context, item, false) }) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
                 text = strings.approvalTitle,
@@ -135,14 +136,14 @@ fun ApprovalDialog(strings: Strings) {
                 modifier = Modifier.padding(vertical = 12.dp)
             )
             Row {
-                TextButton(onClick = { finishApproval(item, false) }) {
+                TextButton(onClick = { finishApproval(context, item, false) }) {
                     Text(strings.deny)
                 }
                 Spacer(Modifier.weight(1f))
                 Button(onClick = {
                     val runtime = runtimePermissionsFor(item)
                     if (runtime.isEmpty()) {
-                        finishApproval(item, true)
+                        finishApproval(context, item, true)
                     } else {
                         awaitingRuntime = true
                         launcher.launch(runtime.toTypedArray())
@@ -155,7 +156,12 @@ fun ApprovalDialog(strings: Strings) {
     }
 }
 
-private fun finishApproval(item: ApprovalInbox.Pending, approved: Boolean) {
+private fun finishApproval(
+    context: android.content.Context,
+    item: ApprovalInbox.Pending,
+    approved: Boolean
+) {
+    com.markas.app.data.ApprovalNotifier.cancel(context, item.id)
     when (item) {
         is ApprovalInbox.Pending.Web ->
             if (approved) item.request.grant(item.request.resources)

@@ -158,6 +158,8 @@ fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
         dampingRatio = 0.75f, stiffness = 320f
     )
     fun wake() { lastTouch = System.currentTimeMillis() }
+    val currentOpen by androidx.compose.runtime.rememberUpdatedState(menuOpen)
+    val currentOpenChange by androidx.compose.runtime.rememberUpdatedState(onMenuOpenChange)
     LaunchedEffect(menuOpen, lastTouch) {
         scope.launch { idle.animateTo(0f, springSpec) }
         if (!menuOpen) {
@@ -212,8 +214,6 @@ fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
             }
         }
     }
-    val spinAngle = spinAnim.value
-
     Box(
         modifier = Modifier.fillMaxSize()
             .onSizeChanged { containerW = it.width; containerH = it.height }
@@ -278,8 +278,14 @@ fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                         .clip(RoundedCornerShape(24.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
-                // Items, staggered from p.
-                val labels = listOf("back", "reload", "home")
+                // Items, staggered from p. They are composed only while the
+                // capsule is open or still animating: even invisible, a
+                // clickable would swallow taps meant for the web page.
+                val animating by remember {
+                    androidx.compose.runtime.derivedStateOf { p.value > 0.001f }
+                }
+                val showItems = menuOpen || animating
+                val labels = if (showItems) listOf("back", "reload", "home") else emptyList()
                 labels.forEachIndexed { i, kind ->
                     CapsuleItem(
                         index = i, total = itemCount, p = p,
@@ -364,7 +370,7 @@ fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                         }
                     }
                 }
-                if (otherSlots.isNotEmpty()) {
+                if (showItems && otherSlots.isNotEmpty()) {
                     Box(
                         modifier = Modifier
                             .offset {
@@ -402,7 +408,7 @@ fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                             else Alignment.CenterStart
                         )
                         .size(48.dp)
-                        .pointerInput(menuOpen) {
+                        .pointerInput(Unit) {
                             detectTapGestures(
                                     onPress = {
                                         wake()
@@ -416,24 +422,24 @@ fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                                     },
                                     onTap = {
                                         wake(); reloadToken++
-                                        if (!menuOpen) {
+                                        if (!currentOpen) {
                                             haptic.performHapticFeedback(
                                                 androidx.compose.ui.hapticfeedback
                                                     .HapticFeedbackType.LongPress
                                             )
                                         }
-                                        onMenuOpenChange(!menuOpen)
+                                        currentOpenChange(!currentOpen)
                                     }
                                 )
                         }
-                        .pointerInput(containerW, containerH, menuOpen) {
+                        .pointerInput(containerW, containerH) {
                             var vx = 0f; var vy = 0f
                             var lastT = 0L
                             detectDragGestures(
                                 onDragStart = {
                                     wake(); vx = 0f; vy = 0f
                                     lastT = System.currentTimeMillis()
-                                    if (menuOpen) onMenuOpenChange(false)
+                                    if (currentOpen) currentOpenChange(false)
                                 },
                                 onDragEnd = {
                                     val maxX = (containerW - touchPx - marginPx)
@@ -500,7 +506,7 @@ fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                     if (loading) {
                         Canvas(modifier = Modifier.size(50.dp)) {
                             drawArc(
-                                color = slotFg, startAngle = spinAngle,
+                                color = slotFg, startAngle = spinAnim.value,
                                 sweepAngle = 100f, useCenter = false,
                                 style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
                             )

@@ -515,7 +515,7 @@ fun MarkasApp(store: MarkasStore) {
 
 /**
  * Floating glass pill bar. One solid pill slides and settles between the
- * four tabs, white on the dark bar and near-black on the light bar so the
+ * four tabs, lavender on the dark bar and near-black on the light bar so the
  * selected shape stays visible in both themes. The selected tab shows the
  * inverse icon + label on the pill, the rest stay quiet line icons with
  * grey labels.
@@ -546,13 +546,13 @@ private fun MarkasBottomBar(
                 .height(64.dp)
                 .clip(RoundedCornerShape(32.dp))
                 .background(
-                    if (dark) androidx.compose.ui.graphics.Color(0xFF140A1A).copy(alpha = 0.82f)
+                    if (dark) androidx.compose.ui.graphics.Color(0xFF1A0D2E).copy(alpha = 0.88f)
                     else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.88f)
                 )
                 .border(
                     1.dp,
                     if (dark) {
-                        androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f)
+                        androidx.compose.ui.graphics.Color(0xFFA78BFA).copy(alpha = 0.28f)
                     } else {
                         MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
                     },
@@ -570,7 +570,7 @@ private fun MarkasBottomBar(
             // with the theme so the selected shape never disappears.
             val pillColor by animateColorAsState(
                 targetValue = if (dark) {
-                    androidx.compose.ui.graphics.Color.White
+                    androidx.compose.ui.graphics.Color(0xFFEDE4FF)
                 } else {
                     androidx.compose.ui.graphics.Color(0xFF140A1A)
                 },
@@ -594,7 +594,7 @@ private fun MarkasBottomBar(
                         label = "navIconScale"
                     )
                     val tint = when {
-                        selected && dark -> androidx.compose.ui.graphics.Color(0xFF140A1A)
+                        selected && dark -> androidx.compose.ui.graphics.Color(0xFF2A1250)
                         selected -> androidx.compose.ui.graphics.Color.White
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }

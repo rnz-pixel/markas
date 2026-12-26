@@ -305,6 +305,13 @@ fun WebViewScreen(
         lifecycleOwner, slot.id, rule
     ) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            // Record each foreground stretch; otherwise time spent before
+            // switching to another app or window is lost.
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) {
+                val now = System.currentTimeMillis()
+                onLeaveSlot(now - startedAt)
+                startedAt = now
+            }
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 startedAt = System.currentTimeMillis()
                 // Evicted while another slot was in front: recreate.
@@ -332,7 +339,9 @@ fun WebViewScreen(
 
     fun exit() {
         onWorkingChange(false)
-        onExit(System.currentTimeMillis() - startedAt)
+        val now = System.currentTimeMillis()
+        onExit(now - startedAt)
+        startedAt = now
     }
 
     BackHandler {
