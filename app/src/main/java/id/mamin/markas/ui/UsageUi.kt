@@ -83,15 +83,14 @@ fun SlotUsage(slot: Slot, strings: Strings, language: String, modifier: Modifier
                 else LocalMarkasAccent.current.heading
             )
             Text(
-                text = when {
-                    stale -> strings.token.stale
-                    slot.usageReset.isNotBlank() ->
-                        String.format(strings.token.reset, slot.usageReset)
-                    else -> String.format(
+                text = if (stale) strings.token.stale else listOfNotNull(
+                    slot.usageReset.takeIf { it.isNotBlank() }
+                        ?.let { String.format(strings.token.reset, it) },
+                    String.format(
                         strings.token.checked,
                         shortDate(slot.usageCheckedAt, language)
                     )
-                },
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,

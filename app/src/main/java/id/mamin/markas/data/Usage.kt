@@ -60,15 +60,4 @@ object Usage {
     /** The account with the most quota left, among current readings. */
     fun roomiest(slots: List<Slot>, now: Long): Slot? =
         slots.filter { isFresh(it, now) }.minByOrNull { it.usagePercent }
-
-    /** Current readings first (most quota left), then old ones, then unread. */
-    fun ranked(slots: List<Slot>, now: Long): List<Slot> = slots.sortedWith(
-        compareBy<Slot> {
-            when {
-                isFresh(it, now) -> 0
-                hasReading(it) -> 1
-                else -> 2
-            }
-        }.thenBy { if (isFresh(it, now)) it.usagePercent else 0 }
-    )
 }

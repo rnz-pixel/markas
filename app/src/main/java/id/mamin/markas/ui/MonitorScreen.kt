@@ -22,24 +22,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.markas.app.data.Slot
-import com.markas.app.data.Usage
 import com.markas.app.data.status
 
-/** Local, real statistics only: token quota, opens and time spent per slot. */
+/** Local, real statistics only: opens, last opened, time spent per slot. */
 @Composable
 fun MonitorScreen(
     slots: List<Slot>,
     workingIds: Set<String>,
     strings: Strings,
-    language: String,
-    onOpenSlot: (Slot) -> Unit = {}
+    language: String
 ) {
-    val now = System.currentTimeMillis()
-    val byQuota = Usage.ranked(slots, now)
-    val heading = LocalMarkasAccent.current.heading
     val totalOpens = slots.sumOf { it.openCount }
     val activeSessions = slots.count { it.sessionActive }
     val totalDuration = slots.sumOf { it.totalDurationMs }
@@ -51,35 +45,6 @@ fun MonitorScreen(
     ) {
         item {
             ScreenHeader(title = strings.tabMonitor, subtitle = strings.monitorSubtitle)
-        }
-
-        if (slots.isNotEmpty()) {
-            item {
-                Column {
-                    Text(
-                        text = strings.token.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = heading
-                    )
-                    Text(
-                        text = strings.token.monitorHint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-            }
-            items(byQuota, key = { "usage-" + it.id }) { slot ->
-                UsageCard(
-                    slot = slot,
-                    strings = strings,
-                    language = language,
-                    now = now,
-                    onClick = { onOpenSlot(slot) },
-                    modifier = Modifier.animateItem()
-                )
-            }
         }
 
         item {
@@ -136,7 +101,7 @@ fun MonitorScreen(
                 text = strings.perSlot,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = heading,
+                color = LocalMarkasAccent.current.heading,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
@@ -187,74 +152,6 @@ fun MonitorScreen(
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** Quota of one account; tap to open its window. */
-@Composable
-private fun UsageCard(
-    slot: Slot,
-    strings: Strings,
-    language: String,
-    now: Long,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val read = Usage.hasReading(slot)
-    val fresh = Usage.isFresh(slot, now)
-    GlassCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SlotAvatar(slot, size = 38.dp)
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = slot.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (read) String.format(strings.token.left, 100 - slot.usagePercent)
-                    else strings.token.unread,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (fresh) LocalMarkasAccent.current.heading
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (read) {
-                UsageBar(
-                    percent = slot.usagePercent,
-                    stale = !fresh,
-                    modifier = Modifier.padding(top = 12.dp)
-                )
-                Text(
-                    text = listOfNotNull(
-                        String.format(strings.token.used, slot.usagePercent),
-                        slot.usageReset.takeIf { it.isNotBlank() }
-                            ?.let { String.format(strings.token.reset, it) },
-                        String.format(
-                            strings.token.checked,
-                            shortDate(slot.usageCheckedAt, language)
-                        )
-                    ).joinToString("  •  "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-                if (!fresh) {
-                    Text(
-                        text = strings.token.stale,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }

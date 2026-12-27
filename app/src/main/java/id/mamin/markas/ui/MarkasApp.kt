@@ -517,8 +517,7 @@ fun MarkasApp(store: MarkasStore) {
                                             slots = slots,
                                             workingIds = workingIds.toSet(),
                                             strings = s,
-                                            language = language,
-                                            onOpenSlot = { openSlot(it) }
+                                            language = language
                                         )
 
                                         Tab.SESSIONS -> SessionsScreen(

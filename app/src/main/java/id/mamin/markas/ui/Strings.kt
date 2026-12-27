@@ -227,17 +227,13 @@ data class Strings(
 
 /** Token usage labels, grouped to keep [Strings] under the JVM field limit. */
 data class TokenStrings(
-    val title: String,
     val used: String,
-    val left: String,
     val reset: String,
     val checked: String,
     val stale: String,
-    val unread: String,
     val summaryHint: String,
     val ringLabel: String,
-    val roomiest: String,
-    val monitorHint: String
+    val roomiest: String
 )
 
 fun stringsFor(language: String): Strings =
@@ -462,17 +458,13 @@ private val IndonesianStrings = Strings(
     wallpaperRose = "Mawar",
     avatarIcon = "Ikon akun",
     token = TokenStrings(
-        title = "Token Muse",
         used = "%d%% terpakai",
-        left = "sisa %d%%",
         reset = "reset %s",
         checked = "dicek %s",
         stale = "Data lama, buka Settings → General lagi",
-        unread = "Belum terbaca",
         summaryHint = "Buka Settings → General di muse.ai buat baca token",
         ringLabel = "terpakai",
-        roomiest = "Paling lega: %1\$s, sisa %2\$d%%",
-        monitorHint = "Kebaca otomatis saat kamu buka Settings → General di muse.ai."
+        roomiest = "Paling lega: %1\$s, sisa %2\$d%%"
     )
 )
 
@@ -695,16 +687,12 @@ private val EnglishStrings = Strings(
     wallpaperRose = "Rose",
     avatarIcon = "Account icon",
     token = TokenStrings(
-        title = "Muse tokens",
         used = "%d%% used",
-        left = "%d%% left",
         reset = "resets %s",
         checked = "checked %s",
         stale = "Out of date, open Settings → General again",
-        unread = "Not read yet",
         summaryHint = "Open Settings → General on muse.ai to read tokens",
         ringLabel = "used",
-        roomiest = "Most left: %1\$s, %2\$d%%",
-        monitorHint = "Read automatically when you open Settings → General on muse.ai."
+        roomiest = "Most left: %1\$s, %2\$d%%"
     )
 )
