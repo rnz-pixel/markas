@@ -136,6 +136,10 @@ class MarkasStore(context: Context) {
                     .put("sessionActive", slot.sessionActive)
                     .put("proxy", slot.proxy)
                     .put("avatarShape", slot.avatarShape)
+                    .put("icon", slot.icon)
+                    .put("usagePercent", slot.usagePercent)
+                    .put("usageReset", slot.usageReset)
+                    .put("usageCheckedAt", slot.usageCheckedAt)
             )
         }
         return array.toString()
@@ -157,7 +161,11 @@ class MarkasStore(context: Context) {
                     totalDurationMs = o.optLong("totalDurationMs", 0L),
                     sessionActive = o.optBoolean("sessionActive", false),
                     proxy = o.optString("proxy", ""),
-                    avatarShape = o.optInt("avatarShape", 0)
+                    avatarShape = o.optInt("avatarShape", 0),
+                    icon = o.optString("icon", ""),
+                    usagePercent = o.optInt("usagePercent", -1),
+                    usageReset = o.optString("usageReset", ""),
+                    usageCheckedAt = o.optLong("usageCheckedAt", 0L)
                 )
             }.filter { it.id.isNotBlank() }
         } catch (e: Exception) {

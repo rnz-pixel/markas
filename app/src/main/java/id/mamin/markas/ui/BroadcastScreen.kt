@@ -152,6 +152,7 @@ fun BroadcastScreen(
                 text = strings.draftsTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
+                color = LocalMarkasAccent.current.heading,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }

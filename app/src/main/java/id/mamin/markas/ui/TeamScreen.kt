@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -997,14 +998,14 @@ private fun TeamDetail(
                 fontWeight = FontWeight.Bold
             )
         }
+        val accent = LocalMarkasAccent.current
+        val deepAccent = lerp(accent.start, Color.Black, 0.5f)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
                 .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF4C1D95), Color(0xFF7C3AED), Color(0xFFDB2777))
-                    )
+                    Brush.linearGradient(listOf(deepAccent, accent.start, accent.end))
                 )
                 .drawBehind {
                     // Soft bubbles, like light caught in the glass.
@@ -1064,7 +1065,7 @@ private fun TeamDetail(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.White,
-                        contentColor = Color(0xFF3B0764)
+                        contentColor = deepAccent
                     ),
                     modifier = Modifier.padding(top = 14.dp)
                 ) {
@@ -1535,8 +1536,12 @@ private fun ContentStockRow(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.07f))
-                        .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                            CircleShape
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     MarkasIcon(
@@ -1662,8 +1667,12 @@ private fun SkillRow(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.07f))
-                        .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                            CircleShape
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     MarkasIcon(
@@ -1785,8 +1794,12 @@ fun OverlayHeader(
         Row(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.06f))
-                .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.20f),
+                    CircleShape
+                )
                 .clickable { onBack() }
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1826,7 +1839,7 @@ private fun TeamSectionTitle(title: String) {
         text = title,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onBackground,
+        color = LocalMarkasAccent.current.heading,
         modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
     )
 }

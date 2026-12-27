@@ -113,20 +113,28 @@ fun SettingsScreen(
                     "aurora" to strings.wallpaperAurora,
                     "sunset" to strings.wallpaperSunset,
                     "ocean" to strings.wallpaperOcean,
+                    "emerald" to strings.wallpaperEmerald,
+                    "rose" to strings.wallpaperRose,
                     "mono" to strings.wallpaperMono
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    for ((key, label) in options) {
-                        val preview = wallpaperColors(key, true)
-                        WallpaperDot(
-                            colors = listOf(preview[3], preview[4]),
-                            label = label,
-                            selected = settings.wallpaper == key,
-                            onClick = { onSettingsChange(settings.copy(wallpaper = key)) }
-                        )
+                // Unknown or missing keys render as aurora, so mark that one.
+                val current = settings.wallpaper.takeIf { it in MarkasThemeKeys }
+                    ?: MarkasThemeKeys.first()
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (row in options.chunked(3)) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            for ((key, label) in row) {
+                                WallpaperDot(
+                                    colors = themeSwatch(key),
+                                    label = label,
+                                    selected = current == key,
+                                    onClick = {
+                                        onSettingsChange(settings.copy(wallpaper = key))
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -399,7 +407,7 @@ private fun SettingsCard(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = LocalMarkasAccent.current.heading,
                     modifier = Modifier.weight(1f)
                 )
                 trailing?.invoke()
@@ -416,11 +424,12 @@ private fun WallpaperDot(
     colors: List<Color>,
     label: String,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable { onClick() }
             .padding(horizontal = 6.dp, vertical = 4.dp)

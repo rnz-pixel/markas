@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -39,14 +41,24 @@ class SlotActivity : ComponentActivity() {
         val store = MarkasStore(applicationContext)
         setContent {
             val slots by store.slots.collectAsState(initial = emptyList())
-            val settings by store.settings.collectAsState(initial = AppSettings())
+            val loadedSettings by store.settings.collectAsState(initial = null)
+            val settings = loadedSettings ?: AppSettings()
+            // Theme changes animate only after the saved theme has been applied.
+            var themeSettled by remember { mutableStateOf(false) }
+            LaunchedEffect(loadedSettings != null) {
+                if (loadedSettings != null) themeSettled = true
+            }
             val slot = slots.firstOrNull { it.id == slotId }
             val darkTheme = when (settings.theme) {
                 "light" -> false
                 "system" -> androidx.compose.foundation.isSystemInDarkTheme()
                 else -> true
             }
-            MarkasTheme(darkTheme = darkTheme) {
+            MarkasTheme(
+                darkTheme = darkTheme,
+                theme = settings.wallpaper,
+                animate = themeSettled
+            ) {
                 MarkasBackground(
                     modifier = Modifier.fillMaxSize(),
                     wallpaper = settings.wallpaper
@@ -105,6 +117,29 @@ class SlotActivity : ComponentActivity() {
                                                 )
                                             } else {
                                                 it
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            onUsage = { percent, reset ->
+                                val now = System.currentTimeMillis()
+                                val stale = now - slot.usageCheckedAt > 60_000L
+                                if (stale || percent != slot.usagePercent ||
+                                    reset != slot.usageReset
+                                ) {
+                                    CoroutineScope(Dispatchers.IO).launch {
+                                        store.updateSlots { current ->
+                                            current.map {
+                                                if (it.id == slot.id) {
+                                                    it.copy(
+                                                        usagePercent = percent,
+                                                        usageReset = reset,
+                                                        usageCheckedAt = now
+                                                    )
+                                                } else {
+                                                    it
+                                                }
                                             }
                                         }
                                     }

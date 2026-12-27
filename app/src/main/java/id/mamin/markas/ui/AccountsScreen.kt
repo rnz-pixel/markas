@@ -11,6 +11,15 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.zIndex
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -65,10 +74,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.markas.app.data.Slot
 import com.markas.app.data.SlotStatus
+import com.markas.app.data.Usage
+import com.markas.app.data.inOrderOf
 import com.markas.app.data.status
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 @Composable
 fun AccountsScreen(
@@ -84,8 +94,9 @@ fun AccountsScreen(
     onMoveSlot: (Slot, Int) -> Unit,
     onSlotColor: (Slot, Int) -> Unit,
     onSlotProxy: (Slot, String) -> Unit,
-    onReorderSlots: (List<Slot>) -> Unit = {},
+    onReorderSlots: (List<String>) -> Unit = {},
     onSlotShape: (Slot, Int) -> Unit = { _, _ -> },
+    onSlotIcon: (Slot, String) -> Unit = { _, _ -> },
     onOpenBroadcast: () -> Unit,
     onOpenTeam: () -> Unit
 ) {
@@ -97,13 +108,40 @@ fun AccountsScreen(
     val activeCount = slots.count { it.sessionActive }
     // The account used last gets the glowing edge.
     val focusId = slots.filter { it.sessionActive }.maxByOrNull { it.lastOpenedAt }?.id
-    var orderedSlots by remember { mutableStateOf(slots) }
+    // Only the order (ids) is held while dragging; account data always comes
+    // from [slots], so a reorder never shows or saves an outdated copy.
+    var dragOrder by remember { mutableStateOf<List<String>?>(null) }
     var draggingId by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val itemHeights = remember { mutableStateMapOf<String, Int>() }
+    val shownSlots = dragOrder?.let { slots.inOrderOf(it) } ?: slots
     LaunchedEffect(slots) {
-        if (draggingId == null) orderedSlots = slots
+        if (draggingId == null) dragOrder = null
+    }
+    val latestSlots by rememberUpdatedState(slots)
+    val latestReorder by rememberUpdatedState(onReorderSlots)
+    val spacing = with(LocalDensity.current) { 12.dp.toPx() }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val accent = LocalMarkasAccent.current
+    // Cards wobble only while one of them is being dragged.
+    val wiggle: State<Float>? = if (draggingId != null) {
+        rememberInfiniteTransition(label = "wiggle").animateFloat(
+            initialValue = -0.6f,
+            targetValue = 0.6f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 140),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "wiggleAngle"
+        )
+    } else {
+        null
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -132,6 +170,9 @@ fun AccountsScreen(
         }
 
         item {
+            val now = System.currentTimeMillis()
+            val averageUsed = Usage.average(slots, now)
+            val roomiest = Usage.roomiest(slots, now)
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
@@ -153,11 +194,31 @@ fun AccountsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp)
                         )
+                        if (slots.isNotEmpty()) {
+                            Text(
+                                text = roomiest?.let {
+                                    String.format(strings.token.roomiest, it.name, 100 - it.usagePercent)
+                                } ?: strings.token.summaryHint,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (roomiest != null) accent.heading
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 6.dp, end = 8.dp)
+                            )
+                        }
                     }
-                    GradientRing(
-                        fraction = if (slots.isEmpty()) 0f
-                        else activeCount.toFloat() / slots.size
-                    )
+                    // Average token use once known, otherwise active accounts.
+                    if (averageUsed != null) {
+                        GradientRing(
+                            fraction = averageUsed / 100f,
+                            caption = strings.token.ringLabel
+                        )
+                    } else {
+                        GradientRing(
+                            fraction = if (slots.isEmpty()) 0f
+                            else activeCount.toFloat() / slots.size,
+                            caption = strings.statusActive
+                        )
+                    }
                 }
             }
         }
@@ -202,172 +263,182 @@ fun AccountsScreen(
                     text = strings.accountList,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = accent.heading,
                     modifier = Modifier.padding(top = 6.dp)
                 )
             }
         }
 
-        itemsIndexed(orderedSlots, key = { _, slot -> slot.id }) { index, slot ->
+        itemsIndexed(shownSlots, key = { _, slot -> slot.id }) { index, slot ->
             val interactionSource = remember { MutableInteractionSource() }
             val status = slot.status(workingIds)
             val isDragging = draggingId == slot.id
-            var dragOffset by remember(slot.id) { mutableFloatStateOf(0f) }
-            var itemHeight by remember(slot.id) { mutableStateOf(1) }
-            val wiggleTransition = rememberInfiniteTransition(label = "wiggle")
-            val wiggle by wiggleTransition.animateFloat(
-                initialValue = -0.6f,
-                targetValue = 0.6f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 140),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "wiggleAngle"
-            )
+            val hasUsage = Usage.hasReading(slot)
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onSizeChanged { itemHeight = it.height }
-                    .offset { IntOffset(0, if (isDragging) dragOffset.roundToInt() else 0) }
+                    .zIndex(if (isDragging) 1f else 0f)
+                    .then(if (isDragging) Modifier else Modifier.animateItem())
+                    .onSizeChanged { itemHeights[slot.id] = it.height }
+                    .offset {
+                        IntOffset(0, if (draggingId == slot.id) dragOffset.roundToInt() else 0)
+                    }
                     .graphicsLayer {
                         scaleX = if (isDragging) 0.96f else 1f
                         scaleY = if (isDragging) 0.96f else 1f
-                        alpha = if (isDragging) 0.75f else 1f
-                        rotationZ = if (draggingId != null && !isDragging) {
-                            if (index % 2 == 0) wiggle else -wiggle
-                        } else {
-                            0f
-                        }
+                        alpha = if (isDragging) 0.85f else 1f
+                        val angle = if (isDragging) 0f else wiggle?.value ?: 0f
+                        rotationZ = if (index % 2 == 0) angle else -angle
                     }
                     .pressScale(interactionSource)
                     .animateContentSize(animationSpec = MarkasMotion.morphSize),
                 highlight = slot.id == focusId
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null
                         ) { onOpenSlot(slot) }
-                        .padding(start = 14.dp, top = 14.dp, end = 6.dp, bottom = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box {
-                        SlotAvatar(slot, size = 50.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = 14.dp,
+                                top = 14.dp,
+                                end = 6.dp,
+                                bottom = if (hasUsage) 10.dp else 14.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box {
+                            SlotAvatar(slot, size = 50.dp)
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(14.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .padding(3.dp)
+                            ) {
+                                StatusDot(status)
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = slot.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (slot.lastOpenedAt > 0L) {
+                                    String.format(strings.openedShort, shortDate(slot.lastOpenedAt, language))
+                                } else {
+                                    strings.neverOpened
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        StatusPill(
+                            status = status,
+                            label = when (status) {
+                                SlotStatus.WORKING -> strings.workingNow
+                                SlotStatus.ACTIVE -> strings.statusActive
+                                SlotStatus.NOT_LOGGED_IN -> strings.statusNotLoggedIn
+                            }
+                        )
                         Box(
                             modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(14.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surface)
-                                .padding(3.dp)
+                                .clickable { editingSlot = slot },
+                            contentAlignment = Alignment.Center
                         ) {
-                            StatusDot(status)
+                            MarkasIcon(
+                                kind = MarkasIconKind.PENCIL,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                size = 18.dp
+                            )
                         }
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = slot.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (slot.lastOpenedAt > 0L) {
-                                String.format(strings.openedShort, shortDate(slot.lastOpenedAt, language))
-                            } else {
-                                strings.neverOpened
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    StatusPill(
-                        status = status,
-                        label = when (status) {
-                            SlotStatus.WORKING -> strings.workingNow
-                            SlotStatus.ACTIVE -> strings.statusActive
-                            SlotStatus.NOT_LOGGED_IN -> strings.statusNotLoggedIn
-                        }
-                    )
-                    val haptics = LocalHapticFeedback.current
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .clickable { editingSlot = slot },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MarkasIcon(
-                            kind = MarkasIconKind.PENCIL,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            size = 18.dp
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .pointerInput(slot.id) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = {
-                                        draggingId = slot.id
-                                        dragOffset = 0f
-                                        haptics.performHapticFeedback(
-                                            HapticFeedbackType.LongPress
-                                        )
-                                    },
-                                    onDragEnd = {
-                                        draggingId = null
-                                        dragOffset = 0f
-                                        onReorderSlots(orderedSlots)
-                                    },
-                                    onDragCancel = {
-                                        draggingId = null
-                                        dragOffset = 0f
-                                        orderedSlots = slots
-                                    },
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        dragOffset += dragAmount.y
-                                        val current = orderedSlots
-                                            .indexOfFirst { it.id == slot.id }
-                                        val step = itemHeight + 12
-                                        if (dragOffset > step / 2 &&
-                                            current < orderedSlots.lastIndex
-                                        ) {
-                                            orderedSlots = orderedSlots
-                                                .toMutableList().apply {
-                                                    val moved = removeAt(current)
-                                                    add(current + 1, moved)
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .pointerInput(slot.id) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            draggingId = slot.id
+                                            dragOffset = 0f
+                                            dragOrder = latestSlots.map { it.id }
+                                            haptics.performHapticFeedback(
+                                                HapticFeedbackType.LongPress
+                                            )
+                                        },
+                                        onDragEnd = {
+                                            draggingId = null
+                                            dragOffset = 0f
+                                            dragOrder?.let(latestReorder)
+                                        },
+                                        onDragCancel = {
+                                            draggingId = null
+                                            dragOffset = 0f
+                                            dragOrder = null
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragOffset += dragAmount.y
+                                            val order = dragOrder ?: latestSlots.map { it.id }
+                                            val from = order.indexOf(slot.id)
+                                            val to = if (dragOffset > 0) from + 1 else from - 1
+                                            if (from >= 0 && to in order.indices) {
+                                                val neighbor = order[to]
+                                                val step = (itemHeights[neighbor] ?: 0) + spacing
+                                                if (abs(dragOffset) > step / 2) {
+                                                    // Keep the scroll position when the
+                                                    // top card is one of the two swapping.
+                                                    val top = listState.layoutInfo
+                                                        .visibleItemsInfo.firstOrNull()?.key
+                                                    if (top == slot.id || top == neighbor) {
+                                                        val first = listState.firstVisibleItemIndex
+                                                        val offset = listState.firstVisibleItemScrollOffset
+                                                        scope.launch {
+                                                            listState.scrollToItem(first, offset)
+                                                        }
+                                                    }
+                                                    dragOrder = order.toMutableList()
+                                                        .apply { add(to, removeAt(from)) }
+                                                    dragOffset += if (to > from) -step else step
                                                 }
-                                            dragOffset -= step
-                                        } else if (dragOffset < -step / 2 &&
-                                            current > 0
-                                        ) {
-                                            orderedSlots = orderedSlots
-                                                .toMutableList().apply {
-                                                    val moved = removeAt(current)
-                                                    add(current - 1, moved)
-                                                }
-                                            dragOffset += step
+                                            }
                                         }
-                                    }
-                                )
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MarkasIcon(
-                            kind = MarkasIconKind.HANDLE,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            size = 20.dp
+                                    )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            MarkasIcon(
+                                kind = MarkasIconKind.HANDLE,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                size = 20.dp
+                            )
+                        }
+                    }
+                    if (hasUsage) {
+                        SlotUsage(
+                            slot = slot,
+                            strings = strings,
+                            language = language,
+                            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
                         )
                     }
                 }
@@ -460,6 +531,8 @@ fun AccountsScreen(
             onProxyChange = { proxy -> onSlotProxy(slot, proxy) },
             initialShape = slot.avatarShape,
             onShapeChange = { shape -> onSlotShape(slot, shape) },
+            initialIcon = slot.icon,
+            onIconChange = { icon -> onSlotIcon(slot, icon) },
             onReset = {
                 editingSlot = null
                 resettingSlot = slot
@@ -618,8 +691,11 @@ private fun SlotNameDialog(
     onProxyChange: ((String) -> Unit)? = null,
     initialShape: Int? = null,
     onShapeChange: ((Int) -> Unit)? = null,
-    onReset: (() -> Unit)? = null
+    onReset: (() -> Unit)? = null,
+    initialIcon: String = "",
+    onIconChange: ((String) -> Unit)? = null
 ) {
+    var icon by remember { mutableStateOf(initialIcon) }
     var name by remember { mutableStateOf(initialName) }
     var colorIndex by remember { mutableStateOf(initialColorIndex ?: 0) }
     var proxy by remember { mutableStateOf(initialProxy ?: "") }
@@ -649,12 +725,16 @@ private fun SlotNameDialog(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = slotInitials(name.ifBlank { "?" }),
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
+                if (icon.isNotBlank()) {
+                    AvatarGlyph(glyph = icon, isIcon = true, size = 72.dp)
+                } else {
+                    Text(
+                        text = slotInitials(name.ifBlank { "?" }),
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
         OutlinedTextField(
@@ -689,7 +769,7 @@ private fun SlotNameDialog(
                                 color = if (index == colorIndex) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
-                                    Color.White.copy(alpha = 0.25f)
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
                                 },
                                 shape = RoundedCornerShape(percent = 35)
                             )
@@ -716,7 +796,7 @@ private fun SlotNameDialog(
                             FontWeight.Normal
                         },
                         color = if (shape == index) {
-                            Color(0xFFF472B6)
+                            MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -725,9 +805,9 @@ private fun SlotNameDialog(
                             .border(
                                 1.dp,
                                 if (shape == index) {
-                                    Color(0xFFF472B6)
+                                    MaterialTheme.colorScheme.primary
                                 } else {
-                                    Color.White.copy(alpha = 0.25f)
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
                                 },
                                 RoundedCornerShape(999.dp)
                             )
@@ -737,6 +817,47 @@ private fun SlotNameDialog(
                             }
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     )
+                }
+            }
+        }
+        if (onIconChange != null) {
+            Text(
+                text = strings.avatarIcon,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 16.dp)
+            )
+            Row(
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // The first choice ("" = initials) is the default look.
+                for (option in listOf("") + AvatarIcons) {
+                    val tile = RoundedCornerShape(12.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(tile)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .border(
+                                2.dp,
+                                if (option == icon) MaterialTheme.colorScheme.primary
+                                else Color.Transparent,
+                                tile
+                            )
+                            .clickable {
+                                icon = option
+                                onIconChange(option)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = option.ifEmpty { "Aa" },
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
                 }
             }
         }
@@ -756,26 +877,28 @@ private fun SlotNameDialog(
                     .padding(top = 14.dp)
             )
         }
+        if (onReset != null || onDelete != null) {
+            Row(modifier = Modifier.padding(top = 12.dp)) {
+                if (onReset != null) {
+                    TextButton(onClick = onReset) { Text(strings.reset) }
+                }
+                if (onDelete != null) {
+                    TextButton(onClick = onDelete) {
+                        Text(
+                            text = strings.delete,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 18.dp),
+                .padding(top = 10.dp),
+            horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (onReset != null) {
-                TextButton(onClick = onReset) {
-                    Text(text = strings.reset, color = Color(0xFFF472B6))
-                }
-            }
-            if (onDelete != null) {
-                TextButton(onClick = onDelete) {
-                    Text(
-                        text = strings.delete,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-            Spacer(Modifier.weight(1f))
             TextButton(onClick = onDismiss) { Text(strings.cancel) }
             Spacer(Modifier.width(8.dp))
             Button(
@@ -794,9 +917,7 @@ private fun Wordmark() {
     Text(
         text = "MARKAS",
         style = MaterialTheme.typography.headlineLarge.copy(
-            brush = Brush.horizontalGradient(
-                listOf(Color(0xFF8B5CF6), Color(0xFFD946EF), Color(0xFFF472B6))
-            ),
+            brush = LocalMarkasAccent.current.titleBrush,
             fontStyle = FontStyle.Italic,
             letterSpacing = 1.sp
         ),
@@ -804,7 +925,7 @@ private fun Wordmark() {
     )
 }
 
-/** Round glass bell with a pink counter for pending approvals. */
+/** Round glass bell with an accent counter for pending approvals. */
 @Composable
 private fun BellButton(count: Int, onClick: () -> Unit) {
     Box {
@@ -829,7 +950,7 @@ private fun BellButton(count: Int, onClick: () -> Unit) {
                     .align(Alignment.TopEnd)
                     .size(18.dp)
                     .clip(CircleShape)
-                    .background(MarkasPink),
+                    .background(LocalMarkasAccent.current.end),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -878,6 +999,11 @@ private fun ShortcutTile(
 @Composable
 private fun AccountsIllustration() {
     val card = RoundedCornerShape(18.dp)
+    val accent = LocalMarkasAccent.current
+    val start = accent.start
+    val end = accent.end
+    val deep = lerp(start, Color.Black, 0.45f)
+    val sparkleColor = lerp(end, Color.White, 0.55f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -897,18 +1023,18 @@ private fun AccountsIllustration() {
                     cubicTo(c.x, c.y, c.x, c.y, c.x, c.y - r)
                     close()
                 }
-                drawPath(path, Color(0xFFF0ABFC))
+                drawPath(path, sparkleColor)
             }
             sparkle(100f, -62f, 9f)
             sparkle(116f, -44f, 4f)
             drawCircle(
-                color = Color(0xFF8B5CF6),
+                color = start,
                 radius = 5.dp.toPx(),
                 center = middle + Offset((-114).dp.toPx(), 16.dp.toPx()),
                 style = Stroke(2.dp.toPx())
             )
             drawCircle(
-                color = Color(0xFFEC4899),
+                color = end,
                 radius = 2.5.dp.toPx(),
                 center = middle + Offset((-94).dp.toPx(), 56.dp.toPx())
             )
@@ -919,7 +1045,7 @@ private fun AccountsIllustration() {
                 .graphicsLayer { rotationZ = -15f }
                 .size(width = 122.dp, height = 112.dp)
                 .clip(card)
-                .background(Brush.linearGradient(listOf(Color(0xFF4C1D95), Color(0xFF7C3AED))))
+                .background(Brush.linearGradient(listOf(deep, start)))
                 .border(1.dp, Color.White.copy(alpha = 0.16f), card)
         )
         Box(
@@ -928,7 +1054,7 @@ private fun AccountsIllustration() {
                 .graphicsLayer { rotationZ = -6f }
                 .size(width = 134.dp, height = 118.dp)
                 .clip(card)
-                .background(Brush.linearGradient(listOf(Color(0xFF6D28D9), Color(0xFFBE185D))))
+                .background(Brush.linearGradient(listOf(start, lerp(end, Color.Black, 0.2f))))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), card)
         )
         Column(
@@ -937,7 +1063,7 @@ private fun AccountsIllustration() {
                 .graphicsLayer { rotationZ = 4f }
                 .size(width = 146.dp, height = 116.dp)
                 .clip(card)
-                .background(Brush.linearGradient(listOf(Color(0xFF5B21B6), Color(0xFF3B0764))))
+                .background(Brush.linearGradient(listOf(lerp(start, deep, 0.5f), lerp(deep, Color.Black, 0.35f))))
                 .border(1.dp, Color.White.copy(alpha = 0.26f), card)
                 .padding(14.dp)
         ) {
@@ -973,12 +1099,4 @@ private fun AccountsIllustration() {
             MarkasIcon(kind = MarkasIconKind.PLUS, tint = Color.White, size = 24.dp)
         }
     }
-}
-
-/** Clock time for today, day and month for anything older. */
-private fun shortDate(epochMs: Long, language: String): String {
-    val locale = if (language == "en") Locale.ENGLISH else Locale("id", "ID")
-    val day = SimpleDateFormat("yyyyMMdd", Locale.US)
-    val pattern = if (day.format(Date(epochMs)) == day.format(Date())) "HH:mm" else "d MMM"
-    return SimpleDateFormat(pattern, locale).format(Date(epochMs))
 }

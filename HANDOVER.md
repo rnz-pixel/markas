@@ -267,3 +267,4 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - Dialog edit samakan demo 2026-12-26 (v0.5.44): preview avatar besar.
 - Samakan demo 2026-12-26 (v0.5.45): avatar glass+glow, handle dua
   garis, teks Opened lebih padat.
+- Patch user 2026-12-27 (v0.5.46): tema warna, token usage, reorder fixes.

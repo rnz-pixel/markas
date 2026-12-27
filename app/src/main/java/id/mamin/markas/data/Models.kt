@@ -13,8 +13,24 @@ data class Slot(
     /** Manual proxy for this slot, e.g. socks5://host:1080; blank = inherit global. */
     val proxy: String = "",
     /** Avatar shape: 0 squircle, 1 ring, 2 orb. */
-    val avatarShape: Int = 0
+    val avatarShape: Int = 0,
+    /** Optional avatar emoji; blank shows the initials. */
+    val icon: String = "",
+    /** Muse weekly usage as last seen on Settings > General; -1 = never read. */
+    val usagePercent: Int = -1,
+    val usageReset: String = "",
+    val usageCheckedAt: Long = 0L
 )
+
+/**
+ * This list rearranged to follow [ids]. Order only: every slot keeps its
+ * current data, and slots missing from [ids] stay at the end.
+ */
+fun List<Slot>.inOrderOf(ids: List<String>): List<Slot> {
+    val byId = associateBy { it.id }
+    val moved = ids.distinct().mapNotNull { byId[it] }
+    return moved + filter { it.id !in ids }
+}
 
 enum class SlotStatus { NOT_LOGGED_IN, ACTIVE, WORKING }
 
@@ -39,7 +55,8 @@ data class AppSettings(
     val language: String = "id", // "id" | "en"
     val theme: String = "dark", // "dark" | "light" | "system"
     val keepAlive: Boolean = true,
-    val wallpaper: String = "aurora", // aurora | sunset | ocean | mono
+    /** Color theme: aurora | sunset | ocean | emerald | rose | mono. */
+    val wallpaper: String = "aurora",
     /** Manual proxy for all accounts; blank = direct. Slot proxy wins. */
     val globalProxy: String = "",
     /** Warm keep-alive WebViews kept in RAM: 1, 3, 5, or 0 = unlimited. */
@@ -47,6 +64,6 @@ data class AppSettings(
 )
 
 object AppInfo {
-    const val VERSION_NAME = "0.5.45"
+    const val VERSION_NAME = "0.5.46"
     const val HOME_URL = "https://muse.ai"
 }

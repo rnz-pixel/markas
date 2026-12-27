@@ -218,7 +218,26 @@ data class Strings(
     val slotOne: String,
     val slotMany: String,
     val moveUp: String,
-    val moveDown: String
+    val moveDown: String,
+    val wallpaperEmerald: String,
+    val wallpaperRose: String,
+    val avatarIcon: String,
+    val token: TokenStrings
+)
+
+/** Token usage labels, grouped to keep [Strings] under the JVM field limit. */
+data class TokenStrings(
+    val title: String,
+    val used: String,
+    val left: String,
+    val reset: String,
+    val checked: String,
+    val stale: String,
+    val unread: String,
+    val summaryHint: String,
+    val ringLabel: String,
+    val roomiest: String,
+    val monitorHint: String
 )
 
 fun stringsFor(language: String): Strings =
@@ -288,7 +307,7 @@ private val IndonesianStrings = Strings(
     keepAlive = "Jaga slot tetap hidup",
     keepAliveDesc = "WebView slot tetap di memori saat kamu kembali ke daftar, jadi halaman tidak dimuat ulang.",
     language = "Bahasa",
-    theme = "Tema",
+    theme = "Mode tampilan",
     themeDark = "Gelap",
     themeLight = "Terang",
     themeSystem = "Sistem",
@@ -378,7 +397,7 @@ private val IndonesianStrings = Strings(
     statSkills = "Skill",
     statContribution = "%s · %d stok · %d skill dipegang",
     avatarColor = "Warna avatar",
-    wallpaper = "Wallpaper",
+    wallpaper = "Tema warna",
     wallpaperAurora = "Aurora",
     wallpaperSunset = "Senja",
     wallpaperOcean = "Samudra",
@@ -438,7 +457,23 @@ private val IndonesianStrings = Strings(
     slotOne = "1 slot",
     slotMany = "%d slot",
     moveUp = "Naik",
-    moveDown = "Turun"
+    moveDown = "Turun",
+    wallpaperEmerald = "Zamrud",
+    wallpaperRose = "Mawar",
+    avatarIcon = "Ikon akun",
+    token = TokenStrings(
+        title = "Token Muse",
+        used = "%d%% terpakai",
+        left = "sisa %d%%",
+        reset = "reset %s",
+        checked = "dicek %s",
+        stale = "Data lama, buka Settings → General lagi",
+        unread = "Belum terbaca",
+        summaryHint = "Buka Settings → General di muse.ai buat baca token",
+        ringLabel = "terpakai",
+        roomiest = "Paling lega: %1\$s, sisa %2\$d%%",
+        monitorHint = "Kebaca otomatis saat kamu buka Settings → General di muse.ai."
+    )
 )
 
 private val EnglishStrings = Strings(
@@ -505,7 +540,7 @@ private val EnglishStrings = Strings(
     keepAlive = "Keep slots alive",
     keepAliveDesc = "A slot's WebView stays in memory when you go back to the list, so the page does not reload.",
     language = "Language",
-    theme = "Theme",
+    theme = "Appearance mode",
     themeDark = "Dark",
     themeLight = "Light",
     themeSystem = "System",
@@ -595,7 +630,7 @@ private val EnglishStrings = Strings(
     statSkills = "Skills",
     statContribution = "%s · %d stock · %d skills held",
     avatarColor = "Avatar color",
-    wallpaper = "Wallpaper",
+    wallpaper = "Color theme",
     wallpaperAurora = "Aurora",
     wallpaperSunset = "Sunset",
     wallpaperOcean = "Ocean",
@@ -655,5 +690,21 @@ private val EnglishStrings = Strings(
     slotOne = "1 slot",
     slotMany = "%d slots",
     moveUp = "Move up",
-    moveDown = "Move down"
+    moveDown = "Move down",
+    wallpaperEmerald = "Emerald",
+    wallpaperRose = "Rose",
+    avatarIcon = "Account icon",
+    token = TokenStrings(
+        title = "Muse tokens",
+        used = "%d%% used",
+        left = "%d%% left",
+        reset = "resets %s",
+        checked = "checked %s",
+        stale = "Out of date, open Settings → General again",
+        unread = "Not read yet",
+        summaryHint = "Open Settings → General on muse.ai to read tokens",
+        ringLabel = "used",
+        roomiest = "Most left: %1\$s, %2\$d%%",
+        monitorHint = "Read automatically when you open Settings → General on muse.ai."
+    )
 )

@@ -189,6 +189,29 @@ object WorkingSlots {
     }
 }
 
+/** Returns "62|Dec 29" when the usage card is on the page, else "". */
+private const val USAGE_SCRIPT = """
+(function () {
+  var body = document.body;
+  // Cheap check first: innerText forces a layout, and this runs every 2 s.
+  if (!body || body.textContent.indexOf('resets') < 0) return '';
+  var lines = body.innerText.split('\n')
+    .map(function (s) { return s.replace(/\s+/g, ' ').trim(); })
+    .filter(Boolean);
+  // The card is a few short lines; longer lines are chat text, not the meter.
+  for (var i = 0; i < lines.length; i++) {
+    var reset = lines[i].length <= 80 &&
+      lines[i].match(/Weekly limit resets (?:on )?([^"\\|]{1,30}?)(?: Upgrade)?$/);
+    if (!reset) continue;
+    for (var j = Math.max(0, i - 4); j <= Math.min(lines.length - 1, i + 4); j++) {
+      var used = lines[j].length <= 80 && lines[j].match(/(?:^| )(\d{1,3})% used\b/);
+      if (used && +used[1] <= 100) return used[1] + '|' + reset[1];
+    }
+  }
+  return '';
+})()
+"""
+
 @Composable
 fun WebViewScreen(
     slot: Slot,
@@ -201,7 +224,8 @@ fun WebViewScreen(
     onExit: (durationMs: Long) -> Unit,
     otherSlots: List<Slot> = emptyList(),
     onOpenSlot: (Slot) -> Unit = {},
-    onLeaveSlot: (Long) -> Unit = {}
+    onLeaveSlot: (Long) -> Unit = {},
+    onUsage: (percent: Int, reset: String) -> Unit = { _, _ -> }
 ) {
     var startedAt by remember(slot.id) { mutableStateOf(System.currentTimeMillis()) }
     var progress by remember(slot.id) { mutableIntStateOf(0) }
@@ -335,6 +359,27 @@ fun WebViewScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Weekly usage: muse.ai shows it under Settings > General. Only read the
+    // text already on screen; nothing is clicked, requested or sent anywhere.
+    val currentOnUsage by androidx.compose.runtime.rememberUpdatedState(onUsage)
+    LaunchedEffect(slot.id, lifecycleOwner) {
+        while (true) {
+            kotlinx.coroutines.delay(2000)
+            val visible = lifecycleOwner.lifecycle.currentState
+                .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+            val webView = webViewRef ?: continue
+            val host = webView.url?.let { android.net.Uri.parse(it).host } ?: continue
+            if (!visible || !(host == "muse.ai" || host.endsWith(".muse.ai"))) continue
+            webView.evaluateJavascript(USAGE_SCRIPT) { result ->
+                val parts = result.trim('"').split('|')
+                val percent = parts.firstOrNull()?.toIntOrNull()
+                if (parts.size == 2 && percent != null && percent in 0..100) {
+                    currentOnUsage(percent, parts[1])
+                }
+            }
+        }
     }
 
     fun exit() {

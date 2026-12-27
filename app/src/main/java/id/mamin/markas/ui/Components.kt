@@ -52,6 +52,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -106,6 +109,11 @@ fun slotInitials(name: String): String = name.trim()
     .take(2)
     .joinToString("") { it.first().uppercaseChar().toString() }
     .ifEmpty { "?" }
+
+/** Optional avatar icons; a slot without one shows its initials. */
+val AvatarIcons = listOf("🚀", "💼", "💰", "💻", "🎬", "🎨", "📈", "🤖", "🎮", "🛒", "📚", "⭐")
+
+fun slotGlyph(slot: Slot): String = slot.icon.ifBlank { slotInitials(slot.name) }
 
 @Composable
 fun SlotAvatar(slot: Slot, size: Dp = 52.dp) {
@@ -165,8 +173,23 @@ fun SlotAvatar(slot: Slot, size: Dp = 52.dp) {
                     )
                 )
         )
+        AvatarGlyph(glyph = slotGlyph(slot), isIcon = slot.icon.isNotBlank(), size = size)
+    }
+}
+
+/** Initials or icon, sized to the avatar rather than to the font setting. */
+@Composable
+fun AvatarGlyph(glyph: String, isIcon: Boolean, size: Dp) {
+    if (isIcon) {
+        val density = LocalDensity.current
         Text(
-            text = slotInitials(slot.name),
+            text = glyph,
+            fontSize = with(density) { (size * 0.46f).toSp() },
+            lineHeight = with(density) { (size * 0.56f).toSp() }
+        )
+    } else {
+        Text(
+            text = glyph,
             color = Color.White,
             style = if (size < 40.dp) MaterialTheme.typography.labelMedium
             else MaterialTheme.typography.titleMedium,
@@ -267,9 +290,10 @@ fun ScreenHeader(
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onBackground
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    brush = LocalMarkasAccent.current.titleBrush
+                ),
+                fontWeight = FontWeight.ExtraBold
             )
             Text(
                 text = subtitle,
@@ -342,7 +366,11 @@ fun AnimatedDialog(
                     this.alpha = alpha
                 }
         ) {
-            Column(Modifier.padding(22.dp)) {
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(22.dp)
+            ) {
                 content()
             }
         }
@@ -364,7 +392,10 @@ fun MarkasBackground(
     content: @Composable () -> Unit
 ) {
     val dark = isDarkPalette()
-    val colors = wallpaperColors(wallpaper, dark)
+    val spec = LocalThemeSpec.current
+    val colors = wallpaperColors(wallpaper, dark).mapIndexed { index, color ->
+        animateColorAsState(color, spec, label = "wallpaper$index").value
+    }
     val base = Brush.verticalGradient(
         colorStops = arrayOf(0f to colors[0], 0.5f to colors[1], 1f to colors[2])
     )
@@ -407,6 +438,16 @@ fun wallpaperColors(wallpaper: String, dark: Boolean): List<Color> = when (wallp
     } else {
         listOf(Color(0xFFE0F2FE), Color(0xFFF0FDFA), Color(0xFFCCFBF1), Color(0xFF38BDF8), Color(0xFF818CF8))
     }
+    "emerald" -> if (dark) {
+        listOf(Color(0xFF022C22), Color(0xFF03100C), Color(0xFF042F2E), Color(0xFF10B981), Color(0xFF14B8A6))
+    } else {
+        listOf(Color(0xFFD1FAE5), Color(0xFFF7FDFB), Color(0xFFCCFBF1), Color(0xFF34D399), Color(0xFF2DD4BF))
+    }
+    "rose" -> if (dark) {
+        listOf(Color(0xFF2E0A1F), Color(0xFF12040C), Color(0xFF240620), Color(0xFFEC4899), Color(0xFFD946EF))
+    } else {
+        listOf(Color(0xFFFCE7F3), Color(0xFFFFF7FB), Color(0xFFFAE8FF), Color(0xFFF472B6), Color(0xFFE879F9))
+    }
     "mono" -> if (dark) {
         listOf(Color(0xFF1B1B1F), Color(0xFF0A0A0C), Color(0xFF141416), Color(0xFFA1A1AA), Color(0xFF71717A))
     } else {
@@ -428,6 +469,7 @@ fun GlassCard(
     content: @Composable () -> Unit
 ) {
     val dark = isDarkPalette()
+    val accent = LocalMarkasAccent.current
     val shape = RoundedCornerShape(22.dp)
     val fill = if (dark) {
         Brush.verticalGradient(
@@ -443,12 +485,12 @@ fun GlassCard(
     }
     val edge: Brush = when {
         highlight -> Brush.linearGradient(
-            listOf(Color(0xFFA855F7), Color(0xFFEC4899), Color(0xFF7C3AED))
+            listOf(accent.title[0], accent.end, accent.start)
         )
         dark -> Brush.linearGradient(
             listOf(
                 Color.White.copy(alpha = 0.22f),
-                Color(0xFF8B5CF6).copy(alpha = 0.22f),
+                MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
                 Color.White.copy(alpha = 0.05f)
             )
         )
@@ -507,13 +549,14 @@ fun GradientButton(
 
 /** Progress ring in the accent gradient with the percentage inside. */
 @Composable
-fun GradientRing(fraction: Float, size: Dp = 68.dp) {
+fun GradientRing(fraction: Float, size: Dp = 68.dp, caption: String? = null) {
     val shown by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
         animationSpec = MarkasMotion.morph,
         label = "ring"
     )
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    val accent = LocalMarkasAccent.current
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.size(size)) {
             val width = 7.dp.toPx()
@@ -523,7 +566,7 @@ fun GradientRing(fraction: Float, size: Dp = 68.dp) {
             rotate(-90f) {
                 drawArc(
                     brush = Brush.sweepGradient(
-                        listOf(Color(0xFF7C3AED), Color(0xFFEC4899), Color(0xFF7C3AED))
+                        listOf(accent.start, accent.end, accent.start)
                     ),
                     startAngle = 0f,
                     sweepAngle = 360f * shown.coerceIn(0f, 1f),
@@ -534,11 +577,21 @@ fun GradientRing(fraction: Float, size: Dp = 68.dp) {
                 )
             }
         }
-        Text(
-            text = "${(shown.coerceIn(0f, 1f) * 100).roundToInt()}%",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.ExtraBold
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "${(shown.coerceIn(0f, 1f) * 100).roundToInt()}%",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold
+            )
+            if (caption != null) {
+                Text(
+                    text = caption,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+        }
     }
 }
 
@@ -566,7 +619,7 @@ fun IconTile(kind: MarkasIconKind, size: Dp = 46.dp, gradient: Boolean = false) 
 @Composable
 fun StatusPill(status: SlotStatus, label: String) {
     val color = when (status) {
-        SlotStatus.WORKING -> Color(0xFFF472B6)
+        SlotStatus.WORKING -> MaterialTheme.colorScheme.primary
         SlotStatus.ACTIVE -> Color(0xFF34D399)
         SlotStatus.NOT_LOGGED_IN -> Color(0xFFFBBF24)
     }
@@ -885,7 +938,7 @@ fun MarkasIcon(
 @Composable
 fun StatusDot(status: SlotStatus, size: Dp = 8.dp) {
     val dotColor = when (status) {
-        SlotStatus.WORKING -> Color(0xFFEC4899)
+        SlotStatus.WORKING -> MaterialTheme.colorScheme.primary
         SlotStatus.ACTIVE -> Color(0xFF34D399)
         SlotStatus.NOT_LOGGED_IN -> MaterialTheme.colorScheme.outline
     }

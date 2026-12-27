@@ -198,7 +198,7 @@ fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
         }
     }
     val (slotBg, slotFg) = avatarColors(slot.colorIndex)
-    val initials = slotInitials(slot.name)
+    val initials = slotGlyph(slot)
     val spinAnim = remember {
         androidx.compose.animation.core.Animatable(0f)
     }

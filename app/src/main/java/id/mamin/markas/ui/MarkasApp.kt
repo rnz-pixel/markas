@@ -8,7 +8,6 @@ import android.webkit.WebView
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -63,6 +62,7 @@ import com.markas.app.data.MarkasStore
 import com.markas.app.data.Slot
 import com.markas.app.data.TeamRepository
 import com.markas.app.data.WebProfiles
+import com.markas.app.data.inOrderOf
 import java.util.UUID
 import kotlinx.coroutines.launch
 
@@ -95,7 +95,13 @@ fun MarkasApp(store: MarkasStore) {
 
     val slots by store.slots.collectAsState(initial = emptyList())
     val drafts by store.drafts.collectAsState(initial = emptyList())
-    val settings by store.settings.collectAsState(initial = AppSettings())
+    val loadedSettings by store.settings.collectAsState(initial = null)
+    val settings = loadedSettings ?: AppSettings()
+    // Theme changes animate only after the saved theme has been applied.
+    var themeSettled by remember { mutableStateOf(false) }
+    LaunchedEffect(loadedSettings != null) {
+        if (loadedSettings != null) themeSettled = true
+    }
     val strings = stringsFor(settings.language)
 
     val darkTheme = when (settings.theme) {
@@ -189,12 +195,26 @@ fun MarkasApp(store: MarkasStore) {
         workingIds.remove(slot.id)
         updateSlots { list ->
             list.map {
-                if (it.id == slot.id) it.copy(sessionActive = false) else it
+                if (it.id == slot.id) {
+                    // Signed out: the old account's token reading goes too.
+                    it.copy(
+                        sessionActive = false,
+                        usagePercent = -1,
+                        usageReset = "",
+                        usageCheckedAt = 0L
+                    )
+                } else {
+                    it
+                }
             }
         }
     }
 
-    MarkasTheme(darkTheme = darkTheme) {
+    MarkasTheme(
+        darkTheme = darkTheme,
+        theme = settings.wallpaper,
+        animate = themeSettled
+    ) {
         MarkasBackground(modifier = Modifier.fillMaxSize(), wallpaper = settings.wallpaper) {
             // Container morph between the tab UI and a slot's WebView screen.
             AnimatedContent(
@@ -460,8 +480,19 @@ fun MarkasApp(store: MarkasStore) {
                                                     }
                                                 }
                                             },
-                                            onReorderSlots = { ordered ->
-                                                updateSlots { ordered }
+                                            onReorderSlots = { ids ->
+                                                updateSlots { list -> list.inOrderOf(ids) }
+                                            },
+                                            onSlotIcon = { slot, icon ->
+                                                updateSlots { list ->
+                                                    list.map {
+                                                        if (it.id == slot.id) {
+                                                            it.copy(icon = icon)
+                                                        } else {
+                                                            it
+                                                        }
+                                                    }
+                                                }
                                             },
                                             onSlotShape = { slot, shape ->
                                                 updateSlots { list ->
@@ -486,7 +517,8 @@ fun MarkasApp(store: MarkasStore) {
                                             slots = slots,
                                             workingIds = workingIds.toSet(),
                                             strings = s,
-                                            language = language
+                                            language = language,
+                                            onOpenSlot = { openSlot(it) }
                                         )
 
                                         Tab.SESSIONS -> SessionsScreen(
@@ -529,8 +561,8 @@ fun MarkasApp(store: MarkasStore) {
 
 /**
  * Floating glass pill bar. One solid pill slides and settles between the
- * four tabs, lavender on the dark bar and near-black on the light bar so the
- * selected shape stays visible in both themes. The selected tab shows the
+ * four tabs, pale on the dark bar and deep on the light bar (both tinted by
+ * the color theme) so the selected shape stays visible. The selected tab shows the
  * inverse icon + label on the pill, the rest stay quiet line icons with
  * grey labels.
  */
@@ -547,7 +579,7 @@ private fun MarkasBottomBar(
         Triple(Tab.SESSIONS, strings.tabSessions, MarkasIconKind.GRID),
         Triple(Tab.SETTINGS, strings.tabSettings, MarkasIconKind.GEAR)
     )
-    val dark = isDarkPalette()
+    val accent = LocalMarkasAccent.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -559,19 +591,8 @@ private fun MarkasBottomBar(
                 .fillMaxWidth()
                 .height(64.dp)
                 .clip(RoundedCornerShape(32.dp))
-                .background(
-                    if (dark) androidx.compose.ui.graphics.Color(0xFF1A0D2E).copy(alpha = 0.88f)
-                    else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.88f)
-                )
-                .border(
-                    1.dp,
-                    if (dark) {
-                        androidx.compose.ui.graphics.Color(0xFFA78BFA).copy(alpha = 0.28f)
-                    } else {
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                    },
-                    RoundedCornerShape(32.dp)
-                )
+                .background(accent.navBar)
+                .border(1.dp, accent.navEdge, RoundedCornerShape(32.dp))
                 .padding(6.dp)
         ) {
             val itemWidth = maxWidth / tabs.size
@@ -580,24 +601,13 @@ private fun MarkasBottomBar(
             val pillOffset = itemWidth * pagePosition.coerceIn(
                 0f, (tabs.size - 1).toFloat()
             )
-            // Traveling pill: white on dark, near-black on light, crossfading
-            // with the theme so the selected shape never disappears.
-            val pillColor by animateColorAsState(
-                targetValue = if (dark) {
-                    androidx.compose.ui.graphics.Color(0xFFEDE4FF)
-                } else {
-                    androidx.compose.ui.graphics.Color(0xFF140A1A)
-                },
-                animationSpec = MarkasMotion.themeFade,
-                label = "navPillColor"
-            )
             Box(
                 modifier = Modifier
                     .offset(x = pillOffset)
                     .width(itemWidth)
                     .height(52.dp)
                     .clip(RoundedCornerShape(26.dp))
-                    .background(pillColor)
+                    .background(accent.navPill)
             )
             Row(modifier = Modifier.fillMaxSize()) {
                 for ((itemTab, label, icon) in tabs) {
@@ -607,11 +617,8 @@ private fun MarkasBottomBar(
                         animationSpec = MarkasMotion.pop,
                         label = "navIconScale"
                     )
-                    val tint = when {
-                        selected && dark -> androidx.compose.ui.graphics.Color(0xFF2A1250)
-                        selected -> androidx.compose.ui.graphics.Color.White
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    val tint = if (selected) accent.navOnPill
+                    else MaterialTheme.colorScheme.onSurfaceVariant
                     Column(
                         modifier = Modifier
                             .width(itemWidth)
