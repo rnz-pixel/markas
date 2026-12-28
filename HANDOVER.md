@@ -271,3 +271,6 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - Patch user 2026-12-27 (v0.5.47): token usage hanya di tab Akun.
 - Patch user 2026-12-28 (v0.5.48): fase23 hexagon mark, finished alert,
   account shortcuts, quota reminder, quick open.
+- Fix compile v0.5.48: vararg Offset dilarang, ganti List.
+- Patch user 2026-12-28 (v0.5.49): unduh dari jendela akun benar-benar
+  tersimpan; termasuk fix compile Brand.kt dari v0.5.48.

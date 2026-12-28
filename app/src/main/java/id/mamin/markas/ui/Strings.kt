@@ -237,7 +237,7 @@ data class TokenStrings(
     val roomiest: String
 )
 
-/** Notification texts. */
+/** Notification and download texts. */
 data class AlertStrings(
     val watching: String,
     val watchChannel: String,
@@ -245,7 +245,10 @@ data class AlertStrings(
     val doneText: String,
     val doneChannel: String,
     val resetTitle: String,
-    val resetChannel: String
+    val resetChannel: String,
+    val downloading: String,
+    val downloaded: String,
+    val downloadFailed: String
 )
 
 fun stringsFor(language: String): Strings =
@@ -485,7 +488,10 @@ private val IndonesianStrings = Strings(
         doneText = "Ketuk buat buka akunnya.",
         doneChannel = "Akun selesai kerja",
         resetTitle = "Kuota mingguan harusnya udah reset",
-        resetChannel = "Reset kuota"
+        resetChannel = "Reset kuota",
+        downloading = "Mengunduh…",
+        downloaded = "Tersimpan di folder Download: %s",
+        downloadFailed = "Download gagal (%s)"
     )
 )
 
@@ -723,6 +729,9 @@ private val EnglishStrings = Strings(
         doneText = "Tap to open the account.",
         doneChannel = "Account finished",
         resetTitle = "Weekly quota should have reset",
-        resetChannel = "Quota reset"
+        resetChannel = "Quota reset",
+        downloading = "Downloading…",
+        downloaded = "Saved to Downloads: %s",
+        downloadFailed = "Download failed (%s)"
     )
 )

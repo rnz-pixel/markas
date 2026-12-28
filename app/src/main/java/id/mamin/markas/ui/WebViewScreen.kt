@@ -122,53 +122,7 @@ class SlotChooserHolder {
     var slotId: String = ""
     var proxyRule: String? = null
     var requestStorage: () -> Unit = {}
-    /** One-time tokens for app-initiated blob downloads. */
-    val pendingBlobTokens: MutableSet<String> =
-        java.util.Collections.synchronizedSet(mutableSetOf())
-}
-
-/** Receives blob: downloads as base64 from injected JS. */
-class BlobDownloadBridge(private val holder: SlotChooserHolder) {
-    @android.webkit.JavascriptInterface
-    fun saveBase64(
-        token: String,
-        name: String,
-        mime: String,
-        base64: String
-    ) {
-        // Only app-initiated blob downloads carry a one-time token;
-        // arbitrary pages/iframes cannot trigger a save.
-        if (!holder.pendingBlobTokens.remove(token)) return
-        val safeName = java.io.File(name).name.ifBlank { "download" }
-        val ctx = holder.context ?: return
-        kotlinx.coroutines.CoroutineScope(
-            kotlinx.coroutines.Dispatchers.IO
-        ).launch {
-            try {
-                val bytes = android.util.Base64.decode(
-                    base64, android.util.Base64.DEFAULT
-                )
-                val ok = com.markas.app.data.Downloads.saveBytes(
-                    ctx, safeName, mime, bytes
-                )
-                toast(ctx, ok, safeName)
-            } catch (e: Exception) {
-                toast(ctx, false, safeName)
-            }
-        }
-    }
-
-    companion object {
-        fun toast(ctx: android.content.Context, ok: Boolean, name: String) {
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                android.widget.Toast.makeText(
-                    ctx,
-                    if (ok) "Terunduh: $name" else "Download gagal: $name",
-                    android.widget.Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
-    }
+    var texts: AlertStrings = stringsFor("id").alert
 }
 
 /**
@@ -312,6 +266,7 @@ fun WebViewScreen(
         }
     }
     chooserHolder.context = context
+    chooserHolder.texts = strings.alert
     chooserHolder.slotId = slot.id
     chooserHolder.proxyRule =
         ProxyManager.effectiveRule(slot.proxy, globalProxy)
@@ -415,6 +370,8 @@ fun WebViewScreen(
                 progress = 100
                 firstPageLoaded = true
                 onWorkingChange(false)
+                // No-op where the document-start script already ran.
+                view?.evaluateJavascript(DOWNLOAD_HOOK, null)
                 // muse.ai hero renders blank in some
                 // WebViews: force light color scheme and
                 // keep popups in this same WebView.
@@ -514,161 +471,17 @@ fun WebViewScreen(
                 }
             }
         }
-        webView.addJavascriptInterface(
-            BlobDownloadBridge(chooserHolder),
-            "MarkasDownloads"
-        )
         webView.setDownloadListener {
                 url, userAgent, contentDisposition,
                 mime, _ ->
-            val ctx = chooserHolder.context
+            val ctx = chooserHolder.context?.applicationContext
             if (ctx != null && url != null) {
                 chooserHolder.requestStorage()
-                when {
-                    url.startsWith("blob:") -> {
-                        val name = com.markas.app.data
-                            .Downloads.fileName(
-                                url, contentDisposition,
-                                mime
-                            )
-                        // One-time token: only this app-initiated
-                        // blob download may call saveBase64.
-                        val token = java.util.UUID
-                            .randomUUID().toString()
-                        chooserHolder.pendingBlobTokens.add(token)
-                        webView.evaluateJavascript(
-                            "(async()=>{try{" +
-                                "const r=await fetch(" +
-                                org.json.JSONObject
-                                    .quote(url) +
-                                ");const b=await " +
-                                "r.blob();const rd=" +
-                                "new FileReader();" +
-                                "rd.onloadend=()=>{" +
-                                "const s=rd.result;" +
-                                "MarkasDownloads" +
-                                ".saveBase64(" +
-                                org.json.JSONObject
-                                    .quote(token) +
-                                "," +
-                                org.json.JSONObject
-                                    .quote(name) +
-                                "," +
-                                org.json.JSONObject
-                                    .quote(mime ?: "") +
-                                ",s.substring(" +
-                                "s.indexOf(',')+1));" +
-                                "};rd.readAsDataURL(b);" +
-                                "}catch(e){}})()",
-                            null
-                        )
-                    }
-                    url.startsWith("data:") -> {
-                        kotlinx.coroutines.CoroutineScope(
-            kotlinx.coroutines.Dispatchers.IO
-        ).launch {
-                            try {
-                                val comma = url.indexOf(',')
-                                val meta = url.substring(
-                                    5, comma
-                                )
-                                val payload =
-                                    url.substring(comma + 1)
-                                val bytes = if (
-                                    meta.endsWith(";base64")
-                                ) {
-                                    android.util.Base64
-                                        .decode(
-                                            payload,
-                                            android.util
-                                                .Base64
-                                                .DEFAULT
-                                        )
-                                } else {
-                                    java.net.URLDecoder
-                                        .decode(
-                                            payload,
-                                            "UTF-8"
-                                        ).toByteArray()
-                                }
-                                val name = com.markas.app
-                                    .data.Downloads
-                                    .fileName(
-                                        url,
-                                        contentDisposition,
-                                        mime
-                                    )
-                                val ok = com.markas.app
-                                    .data.Downloads
-                                    .saveBytes(
-                                        ctx, name, mime,
-                                        bytes
-                                    )
-                                BlobDownloadBridge.toast(
-                                    ctx, ok, name
-                                )
-                            } catch (e: Exception) {
-                                BlobDownloadBridge.toast(
-                                    ctx, false, "file"
-                                )
-                            }
-                        }
-                    }
-                    else -> {
-                    // Never DownloadManager: it bypasses the slot
-                    // proxy. Cookie (ProfileStore) must be read on
-                    // the UI thread, before starting the Thread.
-                    val cookie = try {
-                            if (androidx.webkit
-                                    .WebViewFeature
-                                    .isFeatureSupported(
-                                        androidx
-                                            .webkit
-                                            .WebViewFeature
-                                            .MULTI_PROFILE
-                                    )
-                            ) {
-                                androidx.webkit
-                                    .ProfileStore
-                                    .getInstance()
-                                    .getProfile(
-                                        WebProfiles
-                                            .profileName(
-                                                chooserHolder
-                                                    .slotId
-                                            )
-                                    )?.cookieManager
-                                    ?.getCookie(url)
-                            } else {
-                                CookieManager
-                                    .getInstance()
-                                    .getCookie(url)
-                            }
-                        } catch (e: Exception) {
-                            null
-                        }
-                    kotlinx.coroutines.CoroutineScope(
-            kotlinx.coroutines.Dispatchers.IO
-        ).launch {
-                            val name = com.markas.app.data
-                                .Downloads.fileName(
-                                    url,
-                                    contentDisposition,
-                                    mime
-                                )
-                            val ok = com.markas.app.data
-                                .Downloads.downloadHttp(
-                                    ctx, url, userAgent,
-                                    contentDisposition,
-                                    mime, cookie,
-                                    chooserHolder.proxyRule
-                                )
-                            BlobDownloadBridge.toast(
-                                ctx, ok, name
-                            )
-                        }
-                    }
-                }
+                startDownload(
+                    webView, ctx, chooserHolder.texts,
+                    chooserHolder.slotId, chooserHolder.proxyRule,
+                    url, userAgent, contentDisposition, mime
+                )
             }
         }
     }
@@ -768,6 +581,7 @@ fun WebViewScreen(
                             }
                             // Profile must be set before the first load.
                             WebProfiles.applyProfile(webView, slot.id)
+                            installDownloadBridge(webView)
                             installClients(webView)
                             webViewCache[slot.id] = webView
                             // Keep-alive cap from Settings (warmWebViews).

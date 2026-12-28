@@ -24,19 +24,23 @@ fun BrandMark(size: Dp, modifier: Modifier = Modifier) {
         // Same 108-unit grid as the launcher icon, cropped to its visible 72.
         val unit = this.size.minDimension / 72f
         fun at(x: Float, y: Float) = Offset((x - 18f) * unit, (y - 18f) * unit)
-        fun path(vararg points: Offset) = Path().apply {
+        fun path(points: List<Offset>) = Path().apply {
             moveTo(points[0].x, points[0].y)
             for (i in 1 until points.size) lineTo(points[i].x, points[i].y)
         }
         drawRoundRect(gradient, cornerRadius = CornerRadius(20f * unit))
         val hexagon = path(
-            at(54f, 23f), at(80.8f, 38.5f), at(80.8f, 69.5f),
-            at(54f, 85f), at(27.2f, 69.5f), at(27.2f, 38.5f)
+            listOf(
+                at(54f, 23f), at(80.8f, 38.5f), at(80.8f, 69.5f),
+                at(54f, 85f), at(27.2f, 69.5f), at(27.2f, 38.5f)
+            )
         ).apply { close() }
         drawPath(hexagon, Color.White, style = Stroke(4.6f * unit, join = StrokeJoin.Round))
         val letter = path(
-            at(40.6f, 66.6f), at(40.6f, 46.5f), at(54f, 59f),
-            at(67.4f, 46.5f), at(67.4f, 66.6f)
+            listOf(
+                at(40.6f, 66.6f), at(40.6f, 46.5f), at(54f, 59f),
+                at(67.4f, 46.5f), at(67.4f, 66.6f)
+            )
         )
         drawPath(
             letter, Color.White,
