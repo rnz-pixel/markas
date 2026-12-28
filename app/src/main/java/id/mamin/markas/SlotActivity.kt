@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.markas.app.data.AppSettings
 import com.markas.app.data.MarkasStore
+import com.markas.app.data.ResetReminder
+import com.markas.app.data.Shortcuts
 import com.markas.app.ui.MarkasBackground
 import com.markas.app.ui.MarkasTheme
 import com.markas.app.ui.WebViewScreen
@@ -35,10 +37,50 @@ import kotlinx.coroutines.launch
  */
 class SlotActivity : ComponentActivity() {
 
+    // What the "finished" alert needs once this window is no longer visible.
+    private var watchName = ""
+    private var watchLanguage = "id"
+
+    override fun onStart() {
+        super.onStart()
+        WatchService.unwatch(intent.getStringExtra(EXTRA_SLOT_ID).orEmpty())
+    }
+
+    override fun onStop() {
+        super.onStop()
+        val slotId = intent.getStringExtra(EXTRA_SLOT_ID).orEmpty()
+        val webView = webViewCache[slotId] ?: return
+        // Also after Back: the page stays alive unless keep-alive is off, and
+        // the service drops it when the WebView is gone.
+        if (!isChangingConfigurations && watchName.isNotEmpty()) {
+            WatchService.watch(applicationContext, slotId, watchName, watchLanguage, webView)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val slotId = intent.getStringExtra(EXTRA_SLOT_ID).orEmpty()
         val store = MarkasStore(applicationContext)
+        // A home screen shortcut skips the list, so count the open here.
+        if (savedInstanceState == null &&
+            intent.getBooleanExtra(Shortcuts.EXTRA_FROM_SHORTCUT, false)
+        ) {
+            CoroutineScope(Dispatchers.IO).launch {
+                store.updateSlots { current ->
+                    current.map {
+                        if (it.id == slotId) {
+                            it.copy(
+                                lastOpenedAt = System.currentTimeMillis(),
+                                openCount = it.openCount + 1,
+                                sessionActive = true
+                            )
+                        } else {
+                            it
+                        }
+                    }
+                }
+            }
+        }
         setContent {
             val slots by store.slots.collectAsState(initial = emptyList())
             val loadedSettings by store.settings.collectAsState(initial = null)
@@ -49,6 +91,10 @@ class SlotActivity : ComponentActivity() {
                 if (loadedSettings != null) themeSettled = true
             }
             val slot = slots.firstOrNull { it.id == slotId }
+            androidx.compose.runtime.SideEffect {
+                watchName = slot?.name.orEmpty()
+                watchLanguage = settings.language
+            }
             val darkTheme = when (settings.theme) {
                 "light" -> false
                 "system" -> androidx.compose.foundation.isSystemInDarkTheme()
@@ -128,6 +174,7 @@ class SlotActivity : ComponentActivity() {
                                 if (stale || percent != slot.usagePercent ||
                                     reset != slot.usageReset
                                 ) {
+                                    ResetReminder.schedule(applicationContext, reset, now)
                                     CoroutineScope(Dispatchers.IO).launch {
                                         store.updateSlots { current ->
                                             current.map {

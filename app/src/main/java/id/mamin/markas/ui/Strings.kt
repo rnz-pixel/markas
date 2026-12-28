@@ -222,7 +222,8 @@ data class Strings(
     val wallpaperEmerald: String,
     val wallpaperRose: String,
     val avatarIcon: String,
-    val token: TokenStrings
+    val token: TokenStrings,
+    val alert: AlertStrings
 )
 
 /** Token usage labels, grouped to keep [Strings] under the JVM field limit. */
@@ -234,6 +235,17 @@ data class TokenStrings(
     val summaryHint: String,
     val ringLabel: String,
     val roomiest: String
+)
+
+/** Notification texts. */
+data class AlertStrings(
+    val watching: String,
+    val watchChannel: String,
+    val doneTitle: String,
+    val doneText: String,
+    val doneChannel: String,
+    val resetTitle: String,
+    val resetChannel: String
 )
 
 fun stringsFor(language: String): Strings =
@@ -465,6 +477,15 @@ private val IndonesianStrings = Strings(
         summaryHint = "Buka Settings → General di muse.ai buat baca token",
         ringLabel = "terpakai",
         roomiest = "Paling lega: %1\$s, sisa %2\$d%%"
+    ),
+    alert = AlertStrings(
+        watching = "Nunggu %s selesai",
+        watchChannel = "Nunggu akun selesai",
+        doneTitle = "%s udah selesai",
+        doneText = "Ketuk buat buka akunnya.",
+        doneChannel = "Akun selesai kerja",
+        resetTitle = "Kuota mingguan harusnya udah reset",
+        resetChannel = "Reset kuota"
     )
 )
 
@@ -694,5 +715,14 @@ private val EnglishStrings = Strings(
         summaryHint = "Open Settings → General on muse.ai to read tokens",
         ringLabel = "used",
         roomiest = "Most left: %1\$s, %2\$d%%"
+    ),
+    alert = AlertStrings(
+        watching = "Waiting for %s to finish",
+        watchChannel = "Waiting for accounts",
+        doneTitle = "%s is done",
+        doneText = "Tap to open the account.",
+        doneChannel = "Account finished",
+        resetTitle = "Weekly quota should have reset",
+        resetChannel = "Quota reset"
     )
 )

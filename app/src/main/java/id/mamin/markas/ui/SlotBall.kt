@@ -521,10 +521,7 @@ fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                         drawCircle(slotBg, r, center)
                         drawCircle(
                             brush = Brush.linearGradient(
-                                listOf(
-                                    Color(0xFF6D28D9), Color(0xFFDB2777),
-                                    Color(0xFF050505)
-                                )
+                                listOf(Color(0xFF7C3AED), Color(0xFFDB2777))
                             ),
                             radius = r, center = center,
                             alpha = (1f - pv).coerceIn(0f, 1f)
@@ -533,31 +530,39 @@ fun androidx.compose.foundation.layout.BoxScope.FloatingSlotButton(
                             slotFg, r - 1.8f * unit, center,
                             style = Stroke(3.6f * unit)
                         )
-                        val mPts = listOf(
-                            30f to 36f, 40f to 36f, 54f to 56f, 68f to 36f,
-                            78f to 36f, 78f to 54f, 78f to 72f, 67f to 72f,
-                            67f to 50f, 54f to 68f, 41f to 50f, 41f to 72f,
-                            30f to 72f, 30f to 54f
-                        )
-                        val xPts = listOf(
-                            35.3f to 41.6f, 41.6f to 35.3f, 54f to 47.6f,
-                            66.4f to 35.3f, 72.7f to 41.6f, 60.4f to 54f,
-                            72.7f to 66.4f, 66.4f to 72.7f, 54f to 60.4f,
-                            54f to 60.4f, 54f to 60.4f, 41.6f to 72.7f,
-                            35.3f to 66.4f, 47.6f to 54f
-                        )
-                        val path = Path()
-                        mPts.forEachIndexed { i, m ->
-                            val x = pt(m.first + (xPts[i].first - m.first) * pv)
-                            val y = pt(m.second + (xPts[i].second - m.second) * pv)
-                            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        // Hexagon around the M; it fades while the M folds into an X.
+                        val hexagon = Path().apply {
+                            moveTo(pt(54f), pt(29f))
+                            lineTo(pt(75.7f), pt(41.5f))
+                            lineTo(pt(75.7f), pt(66.5f))
+                            lineTo(pt(54f), pt(79f))
+                            lineTo(pt(32.3f), pt(66.5f))
+                            lineTo(pt(32.3f), pt(41.5f))
+                            close()
                         }
-                        path.close()
-                        drawPath(path, slotFg)
                         drawPath(
-                            path, slotFg,
-                            style = Stroke(1.4f * unit, join = StrokeJoin.Round)
+                            hexagon, slotFg,
+                            alpha = (1f - pv).coerceIn(0f, 1f),
+                            style = Stroke(3.6f * unit, join = StrokeJoin.Round)
                         )
+                        // Four strokes of the M as x1, y1, x2, y2, then where
+                        // each one ends up in the X (the middle two shrink away).
+                        val strokes = listOf(
+                            floatArrayOf(43f, 64f, 43f, 48f, 42f, 66f, 66f, 42f),
+                            floatArrayOf(43f, 48f, 54f, 58f, 54f, 54f, 54f, 54f),
+                            floatArrayOf(54f, 58f, 65f, 48f, 54f, 54f, 54f, 54f),
+                            floatArrayOf(65f, 48f, 65f, 64f, 42f, 42f, 66f, 66f)
+                        )
+                        for (line in strokes) {
+                            fun at(i: Int) = pt(line[i] + (line[i + 4] - line[i]) * pv)
+                            drawLine(
+                                color = slotFg,
+                                start = Offset(at(0), at(1)),
+                                end = Offset(at(2), at(3)),
+                                strokeWidth = (5.6f + 1.4f * pv) * unit,
+                                cap = StrokeCap.Round
+                            )
+                        }
                     }
                     // Initial badge on the outer bottom corner.
                     Box(

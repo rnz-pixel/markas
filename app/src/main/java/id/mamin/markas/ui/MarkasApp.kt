@@ -65,6 +65,8 @@ import com.markas.app.data.WebProfiles
 import com.markas.app.data.inOrderOf
 import java.util.UUID
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import com.markas.app.data.Shortcuts
 
 private enum class Tab { ACCOUNTS, MONITOR, SESSIONS, SETTINGS }
 
@@ -101,6 +103,12 @@ fun MarkasApp(store: MarkasStore) {
     var themeSettled by remember { mutableStateOf(false) }
     LaunchedEffect(loadedSettings != null) {
         if (loadedSettings != null) themeSettled = true
+    }
+    // Home screen shortcuts follow the most recently opened accounts.
+    LaunchedEffect(Unit) {
+        store.slots
+            .distinctUntilChangedBy { Shortcuts.key(it) }
+            .collect { Shortcuts.publish(context, it) }
     }
     val strings = stringsFor(settings.language)
 

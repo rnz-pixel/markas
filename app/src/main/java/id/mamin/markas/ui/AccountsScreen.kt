@@ -66,12 +66,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.markas.app.data.Slot
 import com.markas.app.data.SlotStatus
 import com.markas.app.data.Usage
@@ -154,7 +152,11 @@ fun AccountsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Wordmark()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BrandMark(size = 36.dp)
+                        Spacer(Modifier.width(10.dp))
+                        BrandWordmark(height = 20.dp)
+                    }
                     Text(
                         text = strings.tagline,
                         style = MaterialTheme.typography.bodyMedium,
@@ -197,12 +199,25 @@ fun AccountsScreen(
                         if (slots.isNotEmpty()) {
                             Text(
                                 text = roomiest?.let {
-                                    String.format(strings.token.roomiest, it.name, 100 - it.usagePercent)
+                                    String.format(
+                                        strings.token.roomiest, it.name, 100 - it.usagePercent
+                                    ) + "  ›"
                                 } ?: strings.token.summaryHint,
                                 style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (roomiest != null) FontWeight.Bold else null,
                                 color = if (roomiest != null) accent.heading
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 6.dp, end = 8.dp)
+                                // With a reading it is a button that opens that account.
+                                modifier = Modifier
+                                    .padding(top = 6.dp, end = 8.dp)
+                                    .then(
+                                        if (roomiest == null) Modifier
+                                        else Modifier
+                                            .clip(CircleShape)
+                                            .background(accent.end.copy(alpha = 0.18f))
+                                            .clickable { onOpenSlot(roomiest) }
+                                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    )
                             )
                         }
                     }
@@ -910,19 +925,6 @@ private fun SlotNameDialog(
             ) { Text(strings.save) }
         }
     }
-}
-
-@Composable
-private fun Wordmark() {
-    Text(
-        text = "MARKAS",
-        style = MaterialTheme.typography.headlineLarge.copy(
-            brush = LocalMarkasAccent.current.titleBrush,
-            fontStyle = FontStyle.Italic,
-            letterSpacing = 1.sp
-        ),
-        fontWeight = FontWeight.Black
-    )
 }
 
 /** Round glass bell with an accent counter for pending approvals. */

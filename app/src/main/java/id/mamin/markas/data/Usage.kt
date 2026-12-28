@@ -26,10 +26,27 @@ object Usage {
         zone: TimeZone = TimeZone.getDefault()
     ): Boolean {
         if (checkedAt <= 0L || now - checkedAt >= 7 * DAY_MS) return true
-        val match = MONTH_DAY.find(reset) ?: return false
+        val day = resetDay(reset, checkedAt, zone) ?: return false
+        // The reset hour is unknown, so keep the number through the reset day.
+        day.add(Calendar.DAY_OF_MONTH, 1)
+        return now >= day.timeInMillis
+    }
+
+    /** When to announce a reset: 3 pm on that day, as the hour is unknown. */
+    fun reminderAt(
+        reset: String,
+        checkedAt: Long,
+        zone: TimeZone = TimeZone.getDefault()
+    ): Long? = resetDay(reset, checkedAt, zone)
+        ?.apply { set(Calendar.HOUR_OF_DAY, 15) }
+        ?.timeInMillis
+
+    /** Midnight starting the announced reset day, for a reading at [checkedAt]. */
+    private fun resetDay(reset: String, checkedAt: Long, zone: TimeZone): Calendar? {
+        val match = MONTH_DAY.find(reset) ?: return null
         val month = MONTHS.indexOf(match.groupValues[1].lowercase())
-        if (month < 0) return false
-        val resetDay = Calendar.getInstance(zone).apply {
+        if (month < 0) return null
+        val day = Calendar.getInstance(zone).apply {
             timeInMillis = checkedAt
             set(Calendar.MONTH, month)
             set(Calendar.DAY_OF_MONTH, match.groupValues[2].toInt())
@@ -39,10 +56,8 @@ object Usage {
             set(Calendar.MILLISECOND, 0)
         }
         // "Jan 2" read on Dec 30 means next year.
-        if (resetDay.timeInMillis < checkedAt - 2 * DAY_MS) resetDay.add(Calendar.YEAR, 1)
-        // The reset hour is unknown, so keep the number through the reset day.
-        resetDay.add(Calendar.DAY_OF_MONTH, 1)
-        return now >= resetDay.timeInMillis
+        if (day.timeInMillis < checkedAt - 2 * DAY_MS) day.add(Calendar.YEAR, 1)
+        return day
     }
 
     fun hasReading(slot: Slot): Boolean = slot.usagePercent in 0..100

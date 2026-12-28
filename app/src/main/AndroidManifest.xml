@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- In-app update: user-approved install of the downloaded release APK. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Only requested at runtime after the user approves a web request. -->
@@ -42,6 +43,16 @@
             android:exported="false"
             android:documentLaunchMode="intoExisting"
             android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <!-- Runs only after leaving a busy account window, then stops itself. -->
+        <service
+            android:name=".WatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps an open web session running until its task settles, to notify the user" />
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"
