@@ -267,6 +267,7 @@ fun WebViewScreen(
     }
     chooserHolder.context = context
     chooserHolder.texts = strings.alert
+    DownloadBridge.texts = strings.alert
     chooserHolder.slotId = slot.id
     chooserHolder.proxyRule =
         ProxyManager.effectiveRule(slot.proxy, globalProxy)

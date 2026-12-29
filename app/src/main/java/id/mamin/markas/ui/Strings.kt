@@ -248,7 +248,9 @@ data class AlertStrings(
     val resetChannel: String,
     val downloading: String,
     val downloaded: String,
-    val downloadFailed: String
+    val downloadFailed: String,
+    val downloadChannel: String,
+    val downloadOpen: String
 )
 
 fun stringsFor(language: String): Strings =
@@ -491,7 +493,9 @@ private val IndonesianStrings = Strings(
         resetChannel = "Reset kuota",
         downloading = "Mengunduh…",
         downloaded = "Tersimpan di folder Download: %s",
-        downloadFailed = "Download gagal (%s)"
+        downloadFailed = "Download gagal (%s)",
+        downloadChannel = "Unduhan",
+        downloadOpen = "Selesai. Ketuk buat buka file."
     )
 )
 
@@ -732,6 +736,8 @@ private val EnglishStrings = Strings(
         resetChannel = "Quota reset",
         downloading = "Downloading…",
         downloaded = "Saved to Downloads: %s",
-        downloadFailed = "Download failed (%s)"
+        downloadFailed = "Download failed (%s)",
+        downloadChannel = "Downloads",
+        downloadOpen = "Done. Tap to open the file."
     )
 )

@@ -274,3 +274,4 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
 - Fix compile v0.5.48: vararg Offset dilarang, ganti List.
 - Patch user 2026-12-28 (v0.5.49): unduh dari jendela akun benar-benar
   tersimpan; termasuk fix compile Brand.kt dari v0.5.48.
+- Patch user 2026-12-29 (v0.5.50): progres unduh di notification shade.

@@ -2,6 +2,7 @@ package com.markas.app.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -26,6 +27,9 @@ object Downloads {
     /** A file being written to Download. Call [finish] exactly once. */
     class Sink(
         val name: String,
+        val mime: String,
+        /** Content URI for "open"; null on Android 9 and older. */
+        val uri: Uri?,
         val out: OutputStream,
         private val commit: (Boolean) -> Unit
     ) {
@@ -92,11 +96,12 @@ object Downloads {
 
     /** Opens a new file in the public Download folder, or null. */
     fun open(context: Context, name: String, mime: String?): Sink? = try {
+        val type = mimeFor(name, mime)
         if (Build.VERSION.SDK_INT >= 29) {
             val resolver = context.contentResolver
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
-                put(MediaStore.Downloads.MIME_TYPE, mimeFor(name, mime))
+                put(MediaStore.Downloads.MIME_TYPE, type)
                 put(
                     MediaStore.Downloads.RELATIVE_PATH,
                     Environment.DIRECTORY_DOWNLOADS
@@ -111,7 +116,7 @@ object Downloads {
             if (uri == null || out == null) {
                 null
             } else {
-                Sink(name, out) { ok ->
+                Sink(name, type, uri, out) { ok ->
                     if (ok) {
                         val done = ContentValues().apply {
                             put(MediaStore.Downloads.IS_PENDING, 0)
@@ -134,7 +139,7 @@ object Downloads {
                 file = File(dir, "${copy++}-$name")
             }
             val target = file
-            Sink(target.name, target.outputStream()) { ok ->
+            Sink(target.name, type, null, target.outputStream()) { ok ->
                 if (!ok) target.delete()
             }
         }
@@ -144,7 +149,7 @@ object Downloads {
 
     /**
      * Downloads http(s) [url] with slot cookies + proxy. Blocking. Returns
-     * the saved name, or a short reason on failure.
+     * the finished file, or a short reason on failure.
      */
     fun downloadHttp(
         context: Context,
@@ -154,8 +159,9 @@ object Downloads {
         mime: String?,
         cookie: String?,
         referer: String?,
-        proxyRule: String?
-    ): Result<String> {
+        proxyRule: String?,
+        onProgress: (name: String, done: Long, total: Long) -> Unit
+    ): Result<Sink> {
         var connection: HttpURLConnection? = null
         return try {
             val proxy = proxyRule?.let { ProxyManager.javaProxy(it) }
@@ -202,14 +208,26 @@ object Downloads {
             val type = mime?.ifBlank { null } ?: connection.contentType
             val name = fileName(target.toString(), disposition, type)
             val sink = open(context, name, type) ?: error("storage")
+            val total = connection.contentLengthLong
             var complete = false
             try {
-                connection.inputStream.use { it.copyTo(sink.out) }
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    var done = 0L
+                    while (true) {
+                        onProgress(sink.name, done, total)
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        sink.out.write(buffer, 0, read)
+                        done += read
+                    }
+                    if (total > 0 && done < total) error("incomplete")
+                }
                 complete = true
             } finally {
                 if (!sink.finish(complete) && complete) error("storage")
             }
-            Result.success(sink.name)
+            Result.success(sink)
         } catch (e: Exception) {
             val reason = (e as? IllegalStateException)?.message
                 ?: e.javaClass.simpleName
