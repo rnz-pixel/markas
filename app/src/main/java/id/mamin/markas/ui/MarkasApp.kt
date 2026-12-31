@@ -549,6 +549,13 @@ fun MarkasApp(store: MarkasStore) {
                                             settings = settings,
                                             strings = s,
                                             onSettingsChange = { updated ->
+                                                if (updated.warmWebViews != settings.warmWebViews) {
+                                                    WarmSlots.trim(
+                                                        com.markas.app.SlotActivity.webViewCache,
+                                                        updated.warmWebViews,
+                                                        null
+                                                    )
+                                                }
                                                 scope.launch { store.saveSettings(updated) }
                                             }
                                         )

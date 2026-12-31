@@ -120,7 +120,8 @@ class SlotActivity : ComponentActivity() {
                             strings = stringsFor(settings.language),
                             keepAlive = settings.keepAlive,
                             globalProxy = settings.globalProxy,
-                            warmWebViews = settings.warmWebViews,
+                            // Until the saved value loads, evict nothing.
+                            warmWebViews = loadedSettings?.warmWebViews ?: 0,
                             webViewCache = webViewCache,
                             onWorkingChange = { working ->
                                 com.markas.app.ui.WorkingSlots

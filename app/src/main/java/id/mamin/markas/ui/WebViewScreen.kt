@@ -150,6 +150,14 @@ object WorkingSlots {
     }
 }
 
+/** True while muse.ai shows its Stop button, meaning a task is running. */
+private const val BUSY_SCRIPT = """
+(function () {
+  var stop = document.querySelector('button[aria-label*="Stop" i]');
+  return !!(stop && stop.getClientRects().length);
+})()
+"""
+
 /** Returns "62|Dec 29" when the usage card is on the page, else "". */
 private const val USAGE_SCRIPT = """
 (function () {
@@ -339,6 +347,11 @@ fun WebViewScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // A lowered warm limit takes effect now, not at the next new account.
+    LaunchedEffect(slot.id, warmWebViews) {
+        WarmSlots.trim(webViewCache, warmWebViews, slot.id)
+    }
+
     // Weekly usage: muse.ai shows it under Settings > General. Only read the
     // text already on screen; nothing is clicked, requested or sent anywhere.
     val currentOnUsage by androidx.compose.runtime.rememberUpdatedState(onUsage)
@@ -348,8 +361,13 @@ fun WebViewScreen(
             val visible = lifecycleOwner.lifecycle.currentState
                 .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
             val webView = webViewRef ?: continue
+            if (!visible) continue
+            WarmSlots.relieve(webView.context, webViewCache, slot.id)
             val host = webView.url?.let { android.net.Uri.parse(it).host } ?: continue
-            if (!visible || !(host == "muse.ai" || host.endsWith(".muse.ai"))) continue
+            if (!(host == "muse.ai" || host.endsWith(".muse.ai"))) continue
+            webView.evaluateJavascript(BUSY_SCRIPT) { result ->
+                WarmSlots.setBusy(slot.id, result == "true")
+            }
             webView.evaluateJavascript(USAGE_SCRIPT) { result ->
                 val parts = result.trim('"').split('|')
                 val percent = parts.firstOrNull()?.toIntOrNull()
@@ -547,6 +565,8 @@ fun WebViewScreen(
                         cached.onResume()
                         cached
                     } else {
+                        // Short of memory: make room before adding a page.
+                        WarmSlots.relieve(context, webViewCache, slot.id)
                         WebView(
                             android.content.MutableContextWrapper(context)
                         ).also { webView ->
@@ -606,18 +626,10 @@ fun WebViewScreen(
                             installDownloadBridge(webView)
                             installClients(webView)
                             webViewCache[slot.id] = webView
-                            // Keep-alive cap from Settings (warmWebViews).
-                            // Evict (destroy) the least recently used ones
-                            // so RAM stays bounded however many slots exist.
-                            while (warmWebViews > 0 && webViewCache.size > warmWebViews) {
-                                val eldestId = webViewCache.keys.first()
-                                if (eldestId == slot.id) break
-                                webViewCache.remove(eldestId)?.let { evicted ->
-                                    (evicted.parent as? ViewGroup)?.removeView(evicted)
-                                    evicted.destroy()
-                                }
-                                SlotWebViewGenerations.bump(eldestId)
-                            }
+                            // Keep-alive cap from Settings (warmWebViews):
+                            // RAM stays bounded however many slots exist,
+                            // except that a running task is not cut off.
+                            WarmSlots.trim(webViewCache, warmWebViews, slot.id)
                             webView.clearCache(true)
                             enforceProxyThen {
                                 webView.loadUrl(AppInfo.HOME_URL)

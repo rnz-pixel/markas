@@ -276,3 +276,4 @@ https://github.com/rnz-pixel/markas/releases/tag/v0.3.0
   tersimpan; termasuk fix compile Brand.kt dari v0.5.48.
 - Patch user 2026-12-29 (v0.5.50): progres unduh di notification shade.
 - Patch user 2026-12-31 (v0.5.51): ram1, hemat memori jendela akun.
+- Patch user 2026-12-31 (v0.5.52): ram2, memori jendela hangat stabil.

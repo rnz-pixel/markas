@@ -13,6 +13,7 @@ import android.webkit.WebView
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.markas.app.data.Alerts
+import com.markas.app.ui.WarmSlots
 import com.markas.app.ui.stringsFor
 import java.lang.ref.WeakReference
 
@@ -64,6 +65,7 @@ class WatchService : Service() {
             elapsed > MAX_MS || (!watch.sawBusy && elapsed > IDLE_MS)
         ) {
             watches.remove(slotId)
+            WarmSlots.setBusy(slotId, false)
             return
         }
         webView.evaluateJavascript(QUIET_SCRIPT) { result ->
@@ -73,8 +75,12 @@ class WatchService : Service() {
                 watch.sawBusy = true
             } else if (watch.sawBusy && quiet >= DONE_MS) {
                 watches.remove(slotId)
+                WarmSlots.setBusy(slotId, false)
                 Alerts.done(this, slotId, watch.name, stringsFor(watch.language).alert)
+                return@evaluateJavascript
             }
+            // Still working: the warm limit must not close this account.
+            if (watch.sawBusy) WarmSlots.setBusy(slotId, true)
         }
     }
 
