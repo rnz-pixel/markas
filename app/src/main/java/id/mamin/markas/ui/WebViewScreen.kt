@@ -123,6 +123,13 @@ class SlotChooserHolder {
     var proxyRule: String? = null
     var requestStorage: () -> Unit = {}
     var texts: AlertStrings = stringsFor("id").alert
+
+    /** Drops everything that belongs to a window that is going away. */
+    fun detach(app: android.content.Context) {
+        context = app
+        launchChooser = { _, callback -> callback.onReceiveValue(null) }
+        requestStorage = {}
+    }
 }
 
 /**
@@ -147,8 +154,18 @@ object WorkingSlots {
 private const val USAGE_SCRIPT = """
 (function () {
   var body = document.body;
-  // Cheap check first: innerText forces a layout, and this runs every 2 s.
-  if (!body || body.textContent.indexOf('resets') < 0) return '';
+  if (!body) return '';
+  // Runs every 2 s: do nothing until the page has changed since last time,
+  // so an idle page allocates no copies of its text.
+  var w = window.__markasUsage || (window.__markasUsage = { dirty: true });
+  if (!w.o) {
+    w.o = new MutationObserver(function () { w.dirty = true; });
+    w.o.observe(body, { subtree: true, childList: true, characterData: true });
+  }
+  if (!w.dirty) return '';
+  w.dirty = false;
+  // Cheap check first: innerText forces a layout.
+  if (body.textContent.indexOf('resets') < 0) return '';
   var lines = body.innerText.split('\n')
     .map(function (s) { return s.replace(/\s+/g, ' ').trim(); })
     .filter(Boolean);
@@ -295,7 +312,12 @@ fun WebViewScreen(
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 startedAt = System.currentTimeMillis()
                 // Evicted while another slot was in front: recreate.
-                if (!webViewCache.containsKey(slot.id)) {
+                // Otherwise mark it most recently used, so the warm limit
+                // drops the slot that really has been idle longest.
+                val warm = webViewCache.remove(slot.id)
+                if (warm != null) {
+                    webViewCache[slot.id] = warm
+                } else {
                     generation = SlotWebViewGenerations.of(slot.id)
                 }
                 val previousRule = ProxyManager.liveSlotRules[slot.id]
@@ -536,7 +558,6 @@ fun WebViewScreen(
                                 ViewGroup.LayoutParams.MATCH_PARENT
                             )
                             webView.setBackgroundColor(android.graphics.Color.WHITE)
-                            webView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                             webView.settings.allowContentAccess = true
                             webView.settings.allowFileAccess = true
                             webView.settings.javaScriptEnabled = true
@@ -619,6 +640,17 @@ fun WebViewScreen(
                         // Warm but asleep: pause JS timers/rendering so a
                         // background slot costs RAM, not CPU/battery.
                         webView.onPause()
+                        // The window is closing: a cached view must not keep
+                        // it (and its whole screen) in memory.
+                        if (webViewCache[slot.id] === webView &&
+                            !webView.isAttachedToWindow
+                        ) {
+                            val app = webView.context.applicationContext
+                            (webView.context as?
+                                android.content.MutableContextWrapper)
+                                ?.baseContext = app
+                            chooserHolder.detach(app)
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxSize()

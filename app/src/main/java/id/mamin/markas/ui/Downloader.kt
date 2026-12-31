@@ -42,7 +42,7 @@ internal const val DOWNLOAD_HOOK = """
     return url;
   };
   URL.revokeObjectURL = function (url) {
-    setTimeout(function () { blobs.delete(url); revoke.call(URL, url); }, 60000);
+    setTimeout(function () { blobs.delete(url); revoke.call(URL, url); }, 5000);
   };
   function key(url) {
     return url.slice(0, 5) === 'data:' ? url.slice(0, 80) + url.length : url;
